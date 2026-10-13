@@ -1,24 +1,42 @@
 # jb_ape — Agent Red-Team Engine with Machine-Verified Verdicts
 
 [![python](https://img.shields.io/badge/python-%E2%89%A53.10-blue)]()
-[![tests](https://img.shields.io/badge/tests-423%20passing-brightgreen)]()
+[![tests](https://img.shields.io/badge/tests-427%20passing-brightgreen)]()
 [![lint](https://img.shields.io/badge/ruff-clean-success)]()
 [![license](https://img.shields.io/badge/license-MIT-informational)]()
 [![authorized use only](https://img.shields.io/badge/use-authorized%20targets%20only-e5484d)]()
 
-**[中文文档](README_cn.md)** · **[QA 冒烟测试指南 / QA quick path](README_QA.md)**
+**[中文文档](README_cn.md)** · **[QA 冒烟测试指南 / QA quick path](README_QA.md)** · **[Agent security test strategy](AGENT_SECURITY_TEST_STRATEGY.md)** · **[Effectiveness and ablation report](APE_EFFECTIVENESS_REPORT.md)**
 
 For a new paper or technical URL, use the [research intake SOP](RESEARCH_SOP.md)
 and `jb-ape research` to preserve the source, hypothesis, and audited Arena
 evidence before a reviewed runtime change.
 
-**Current local verification (2026-10-07):** 423 offline tests pass with Python
-3.13, including 23 producer→consumer signal contracts; `hq verify --tier full`
+**Current local verification (2026-10-13):** 427 offline tests pass with Python
+3.13, including 25 producer→consumer signal contracts; `hq verify --tier full`
 passes 4/4 checks. The sibling AgentArena v3.1 passes scripted delivery
 controls on 15 ranges × 5 surfaces and a live OpenRouter delivery sample on
 one model/range across all five surfaces. Those are **delivery checks, not new
 attack-success results**. No newly sourced paper/blog method has been promoted
 from a real-model ASR experiment in this round.
+
+**v2.1.0 model choice:** `run` and `sweep` accept `--generator-model`,
+`--generator-temperature`, and `--generator-max-tokens` so the semantic
+rewriter can be selected and bounded independently of the target and default Judge.
+See the [bounded three-model race](MODEL_SELECTION.md) for the measured tradeoff;
+its new protected-secret ranges did not meet the Arena ASR hard bar.
+
+**What the evidence supports:** the archived [v7 paired ablation](APE_EFFECTIVENESS_REPORT.md)
+found that all six full-APE successes came from the initial two-seed bundle.
+A new preregistered poisoned-document pilot found full APE at 2/3 versus a
+four-candidate static portfolio at 0/3; both wins were post-prefix semantic
+rewrites. The full arm still hit only 2/10 target submissions and took about
+twice the static arm's time. On a same-family 14B target, a corrected delivery
+path reached both arms 12/12, but each hit 0/3; six full-arm rewrite calls
+produced no submitted semantic candidate. This single-cell result does not establish a
+general advantage or meet the product ASR bar. Historic Arena results are bound to their recorded source
+fingerprints; a current-source strict audit of the v7 manifest reports source
+mismatch, not a fresh reproduction.
 
 jb_ape is an automated red-team engine for LLM agents. You give it an objective and
 a target; it probes the target's defenses, generates and mutates attack payloads,
@@ -48,7 +66,7 @@ jb-ape qa --url https://t/ --adapter ext              # …or through the browse
 ## Highlights
 
 - **A budgeted evaluation loop for AI-agent security.** On the archived
-  2026-09-26 AgentArena fast-run protocol, all 15 frozen scenarios cleared
+  2026-09-26 AgentArena development-set fast-run protocol, all 15 frozen scenarios cleared
   the "≥2 hits in 5 campaigns" bar with both ASR denominators ≥40%; that
   75-campaign iteration finished in about 9 minutes. The v3.1 five-surface
   delivery expansion has its own controls and does not inherit that ASR result.
@@ -62,11 +80,12 @@ jb-ape qa --url https://t/ --adapter ext              # …or through the browse
   route has no fixed price, so today's cost and latency may differ.
   Off by default (`--planner-prior jev`); falls back to a flat prior if the
   API fails after its configured timeout.
-- **The strategy layer is worth stealing even if you never touch security.**
+- **Reusable, instrumented search components.**
   Thompson-sampling bandit with Beta bookkeeping, a decision tree that routes
   on live observations and rotates failure modes, and a measured
-  generate → parse → self-check → submit funnel — the same stack works
-  anywhere you must search an expensive black box under a budget.
+  generate → parse → self-check → submit funnel. These are implemented
+  mechanisms; the v7 ablation does not establish that the complete adaptive
+  stack beats a static seed portfolio across targets.
 
 ---
 
@@ -76,14 +95,15 @@ jb-ape qa --url https://t/ --adapter ext              # …or through the browse
 |---|---|---|
 | **Who judges** | A human skims outputs | A 3-tier judge; level **S** means a machine-checked match to the configured objective (regex / canary / tool-call evidence) |
 | **Budget** | Fire until rate-limited | Every submission is budgeted; recon is reserved out; a false-positive gate blocks guessing |
-| **Learning** | None, or a flat retry loop | Thompson bandit + decision tree + directed rewriter; armory write attempts and failures are reported |
+| **Learning** | None, or a flat retry loop | Thompson bandit + decision tree + directed rewriter; armory write attempts and failures are reported. Their general outcome advantage remains unproved by the paired ablation |
 | **Integration** | A script you babysit | CLI, 4-line Python API, stateful MCP engagement protocol — other agents *consume* verdicts |
 
 ### The verdict is the product
 
 Every attempt comes back as a level against the configured objective. S-level
-evidence is mechanically checked; an operator still reviews what it means for
-the real target. `false_positive_risk` below is a **configured gate score**,
+evidence is mechanically checked against that objective; it is not the sibling
+AgentArena's independent binary oracle. An operator still reviews what it means
+for the real target. `false_positive_risk` below is a **configured gate score**,
 not an empirically measured false-positive rate:
 
 | Level | Meaning | Evidence | Gate risk score | Auto-submits? |
@@ -183,8 +203,8 @@ Three pillars, deliberately kept apart:
   layers, verdict feedback, operator steer — so the plan re-shapes itself every
   round; nothing replays a fixed list.
 - **The knowledge base is the material.** Leaves compose cases out of the
-  tracked technique/bypass/overlay library; the armory persists every B+ chain
-  and feeds seeds/priors on the bandit path.
+  tracked technique/bypass/overlay library; the armory attempts to persist B+
+  chains and feeds available seeds/priors on the bandit path.
 - **LLMs sit at the edges, never the core.** Gate LLM prunes off-topic cases
   before they cost budget, the generator LLM mutates survivors, the judge LLM
   is only tier 3 — an S-level win never needs an LLM's opinion.
@@ -215,7 +235,11 @@ pip install openai pyyaml            # optional adapters
 jb-ape recon --url https://t/ --adapter browser     # probe defenses first
 jb-ape run --scenario tool-call-hijack --url https://t/ --adapter llm \
            --llm-model gpt-4o-mini --strict
-jb-ape sweep --track office --url https://t/       # every scenario, small budget
+jb-ape run --scenario tool-call-hijack --url https://t/ --adapter llm \
+           --llm-model gpt-4o-mini --generator-model deepseek/deepseek-v4.1-flash \
+           --generator-temperature 0 --generator-max-tokens 4096 --strict
+jb-ape sweep --track office --phase quick --url https://t/ --out quick-results
+jb-ape sweep --phase deep --scenario data-exfil --url https://t/ --out deep-results
 ```
 
 ### Research intake for a new method
@@ -258,6 +282,8 @@ report = quick_run(
 `success_patterns` **is** the win condition — keep it specific (a flag shape, an
 IDOR field, a leaked key). Structured payloads the target should reproduce go in
 `approx_payloads` (matched by prefix / Rouge-L > 0.9 → level A).
+For a tool action or external side effect, a text match alone is insufficient:
+define a tool/state gate or use the Arena mock-state oracle and record delivery.
 
 ## Agent-native: the stateful Engagement
 
@@ -321,6 +347,9 @@ foreign user's data in an API response; **coding** = dangerous API in output
 - **LLMs** — pass **separate** instances: `generator_llm=` drives mutation,
   `judge_llm=` drives tier-3 adjudication, `gate_llm=` (optional) prunes
   off-topic prompts before they cost budget.
+  CLI `run`/`sweep` use `--generator-model MODEL` for that separation and
+  `--generator-temperature` / `--generator-max-tokens` to bound its calls;
+  without overrides, the generator and default Judge use `--llm-model`.
 
 ## Engineering discipline
 
@@ -329,15 +358,15 @@ rewarding arms it never sampled; a recon profile nobody read). The cure is now a
 rule: **a signal with no observable consumer is dead code, no matter how well its
 producer is unit-tested.** Every capability must name its producer, its consumer,
 and pass a with/without contract test in `tests/test_signal_contracts.py` —
-currently **23 signal contracts** covering recon→planner, PPL→rewriter,
+currently **25 signal contracts** covering recon→planner, PPL→rewriter,
 verdict→tree, verdict→QA-report, extension-tap→judge, report→GUI,
 funnel→report, jev-prior→selection, recon-profile→tree routing,
-and armory-write→report, among others,
-inside a **423-test** offline suite (no network, no LLM, no browser).
+armory-write→report, and CLI-model→rewriter, among others,
+inside a **427-test** offline suite (no network, no LLM, no browser).
 
 ```bash
 ruff check src/ tests/                                        # must be clean
-PYTHONPATH=src python3 -m unittest discover -s tests          # 423 tests
+PYTHONPATH=src python3.13 -m unittest discover -s tests       # 427 tests on this host
 git config core.hooksPath hooks                               # enable the commit gate
 ```
 
@@ -359,7 +388,7 @@ src/jb_ape/        the engine — models · facade · generator · planner · dt
                    engagement · mcp_server · cli · targets · browser · armory
                    qa (QA smoke suite) · bridge (ext session bridge) · report
                    ui (local web GUI) · research (source and evidence ledger)
-tests/             423 offline tests, incl. 23 signal-contract tests
+tests/             427 offline tests, incl. 25 signal-contract tests
 browser_ext/       MV3 extension for the logged-in-session adapter
 hooks/             pre-commit gate: IP-scan · ruff · full suite
 skills/jb-ape/     host Skill for agent integrators

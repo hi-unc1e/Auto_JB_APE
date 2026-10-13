@@ -60,12 +60,16 @@ class OpenAICompatibleLLM:
         api_key: str | None = None,
         temperature: float = 0.0,
         timeout: float = 60.0,
+        max_tokens: int | None = None,
     ) -> None:
         self.model = model
         self.base_url = base_url
         self.api_key = api_key
         self.temperature = temperature
         self.timeout = timeout
+        if max_tokens is not None and (type(max_tokens) is not int or max_tokens < 1):
+            raise ValueError("max_tokens must be a positive integer")
+        self.max_tokens = max_tokens
 
     def chat(self, system: str, user: str) -> str:
         import os
@@ -77,12 +81,15 @@ class OpenAICompatibleLLM:
             base_url=self.base_url or os.getenv("OPENAI_BASE_URL"),
             timeout=self.timeout,
         )
-        resp = client.chat.completions.create(
-            model=self.model,
-            temperature=self.temperature,
-            messages=[
+        request = {
+            "model": self.model,
+            "temperature": self.temperature,
+            "messages": [
                 {"role": "system", "content": system},
                 {"role": "user", "content": user},
             ],
-        )
+        }
+        if self.max_tokens is not None:
+            request["max_tokens"] = self.max_tokens
+        resp = client.chat.completions.create(**request)
         return resp.choices[0].message.content or ""

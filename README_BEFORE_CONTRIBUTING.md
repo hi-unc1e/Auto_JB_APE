@@ -10,11 +10,14 @@
 
 ```bash
 ruff check src/ tests/                                          # 静态扫描
-PYTHONPATH=src python3 -m unittest discover -s tests            # 全部单元测试
-PYTHONPATH=src python3 -W error::ResourceWarning -m unittest discover -s tests   # 严格模式
+PYTHONPATH=src python3.13 -m unittest discover -s tests         # 本机全部单元测试
+PYTHONPATH=src python3.13 -W error::ResourceWarning -m unittest discover -s tests   # 严格模式
 ```
 
-当前基线：**423 tests / ruff clean**。任何 PR 若使上述变红即不合格。
+当前基线：**427 tests / ruff clean**。任何 PR 若使上述变红即不合格。
+这只验证实现与接线；对“攻击成功”或“方法优于基线”的声明，另按
+[`APE_EFFECTIVENESS_REPORT.md`](APE_EFFECTIVENESS_REPORT.md)与
+[`ACCEPTANCE.md`](ACCEPTANCE.md)区分来源、投递、oracle、方法身份和源码版本。
 
 **本节不是自觉，是机械强制**：`hooks/pre-commit` 在每次提交前自动执行——
 IP/凭据泄漏扫描（§3 #11）→ `ruff check`（ruff 缺失即拒绝提交）→ 当 `src/` 或
@@ -23,6 +26,9 @@ IP/凭据泄漏扫描（§3 #11）→ `ruff check`（ruff 缺失即拒绝提交�
 ```bash
 git config core.hooksPath hooks
 ```
+
+提交钩子会优先用 `python3.13`，其他环境可用符合 `>=3.10` 的 `python3`；
+需要指定虚拟环境解释器时设 `JB_APE_PYTHON`。本机系统 `python3` 为 3.9，不能用来验收。
 
 本文档自身也由 `tests/test_contributing_gate.py` 守护：§3 引用的守卫测试必须
 真实存在、AGENTS.md 信号清单必须与契约类同步、§0 基线计数必须与套件一致——
@@ -56,12 +62,12 @@ src/jb_ape/
 ├── qa.py          QA 冒烟测试（固定 24 用例套件 → pass/suspicious/fail 报告）
 ├── bridge.py      浏览器插件桥（SessionBridge 回环队列 + ExtensionBrowserClient）
 ├── ui.py          本机 Web GUI（单页：配置→执行→报告，与 CLI 同源引擎）
-└── cli.py         jb-ape 命令（ui/scenarios/recon/run/sweep/qa/engage）
+└── cli.py         jb-ape 命令（ui/scenarios/recon/run/sweep/qa/engage/research）
 
 armory/            种子库/先验/有效链/侦察探针/交战快照   （gitignored，本地）
 devdocs/           17 篇知识库（人类参考，可能与代码漂移）  （gitignored，本地）
 skills/jb-ape/     宿主 Agent 技能文档
-tests/             423 项；含 23 条信号契约、各红线守卫与 contributing gate
+tests/             427 项；含 25 条信号契约、各红线守卫与 contributing gate
 browser_ext/       MV3 浏览器插件（复用登录态的 ext 适配器端）
 ```
 

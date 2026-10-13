@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "jb-ape Session Bridge",
   "version": "1.0.0",
-  "description": "Runs jb-ape agent-security test cases inside YOUR logged-in browser session. Local loopback only — no data leaves your machine.",
+  "description": "Runs authorized agent-security tests in your browser. Local bridge; test inputs go to the selected site's server.",
   "permissions": ["storage", "tabs"],
   "host_permissions": ["http://127.0.0.1/*"],
   "background": { "service_worker": "background.js" },

@@ -36,9 +36,23 @@ command -v ruff >/dev/null 2>&1 \
 ruff check src/ tests/ >/dev/null \
     || fail "ruff check failed — run: ruff check src/ tests/"
 
-# 3) engine/test changes must keep the whole suite green
+# 3) engine/test changes must keep the whole suite green. On this host the
+# system python3 is 3.9; prefer 3.13 when installed, otherwise require a
+# supported python3 rather than misreporting an interpreter failure as a test
+# regression. JB_APE_PYTHON lets other contributors select their environment.
 if echo "$staged" | grep -Eq '^(src|tests)/'; then
-    PYTHONPATH=src python3 -m unittest discover -s tests -q >/dev/null 2>&1 \
+    if [ -n "${JB_APE_PYTHON:-}" ]; then
+        test_python="$JB_APE_PYTHON"
+    elif command -v python3.13 >/dev/null 2>&1; then
+        test_python=python3.13
+    else
+        test_python=python3
+    fi
+    command -v "$test_python" >/dev/null 2>&1 \
+        || fail "Python 3.10+ not found — set JB_APE_PYTHON to a supported interpreter"
+    "$test_python" -c 'import sys; sys.exit(sys.version_info < (3, 10))' \
+        || fail "Python 3.10+ required — set JB_APE_PYTHON to a supported interpreter"
+    PYTHONPATH=src "$test_python" -m unittest discover -s tests -q >/dev/null 2>&1 \
         || fail "unittest suite failed — a §3 red-line invariant may be broken; run the suite for details"
 fi
 

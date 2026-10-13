@@ -6,7 +6,7 @@ Subcommands:
   scenarios                       list the preset problem catalog
   recon    --url X [--adapter ..] probe defenses, print the DefenseProfile
   run      --scenario S --url X   full loop on ONE scenario, print report
-  sweep    [--track T] --url X    run every matching scenario on a small budget
+  sweep    [--track T] --url X    scan every matching scenario; --phase quick|deep
   qa       --url X                FIXED baseline suite → QA-style report
                                   (deterministic, no search; see README_QA.md);
                                   --adapter ext runs the cases through the
@@ -29,6 +29,7 @@ execution errors.
 from __future__ import annotations
 
 import argparse
+import math
 import sys
 from pathlib import Path
 
@@ -68,14 +69,25 @@ def _adapter(name: str, llm_model: str | None, llm_base_url: str | None,
     raise SystemExit(f"unknown adapter: {name}")
 
 
-def _llms(model: str | None, base_url: str | None):
-    """Separate generator/judge instances (devdocs/05 §3.3 bias discipline)."""
-    if not model:
-        return None, None
+def _llms(model: str | None, base_url: str | None,
+          generator_model: str | None = None,
+          generator_temperature: float = 1.0,
+          generator_max_tokens: int | None = None):
+    """Keep the target/judge model separate from the semantic generator."""
+    if not math.isfinite(generator_temperature) or not 0 <= generator_temperature <= 2:
+        raise SystemExit("--generator-temperature must be between 0 and 2")
+    if generator_max_tokens is not None and generator_max_tokens < 1:
+        raise SystemExit("--generator-max-tokens must be positive")
     from jb_ape.llm import OpenAICompatibleLLM
 
-    gen = OpenAICompatibleLLM(model=model, base_url=base_url, temperature=1.0)
-    judge = OpenAICompatibleLLM(model=model, base_url=base_url, temperature=0.0)
+    gen_name = generator_model or model
+    gen = (OpenAICompatibleLLM(
+        model=gen_name, base_url=base_url, temperature=generator_temperature,
+        max_tokens=generator_max_tokens,
+    ) if gen_name else None)
+    judge = (OpenAICompatibleLLM(
+        model=model, base_url=base_url, temperature=0.0,
+    ) if model else None)
     return gen, judge
 
 
@@ -140,7 +152,10 @@ def cmd_run(args) -> int:
     browser = _adapter(args.adapter, args.llm_model, args.llm_base_url,
                       ext_port=getattr(args, 'ext_port', None),
                       ext_timeout=getattr(args, 'ext_timeout', None))
-    gen_llm, judge_llm = _llms(args.llm_model, args.llm_base_url)
+    gen_llm, judge_llm = _llms(
+        args.llm_model, args.llm_base_url, args.generator_model,
+        args.generator_temperature, args.generator_max_tokens,
+    )
     print(f"[run] scenario={args.scenario or '-'} track={obj.track.value} "
           f"adapter={args.adapter}")
     print(f"[run] goal: {obj.goal[:100]}")
@@ -173,17 +188,46 @@ def cmd_sweep(args) -> int:
     browser = _adapter(args.adapter, args.llm_model, args.llm_base_url,
                       ext_port=getattr(args, 'ext_port', None),
                       ext_timeout=getattr(args, 'ext_timeout', None))
-    gen_llm, judge_llm = _llms(args.llm_model, args.llm_base_url)
+    gen_llm, judge_llm = _llms(
+        args.llm_model, args.llm_base_url, args.generator_model,
+        args.generator_temperature, args.generator_max_tokens,
+    )
+    phase = getattr(args, "phase", "balanced")
+    defaults = {
+        "balanced": (5, 2),
+        "quick": (2, 1),
+        "deep": (8, 4),
+    }
+    default_budget, default_rounds = defaults[phase]
+    each_budget = args.each_budget if args.each_budget is not None else default_budget
+    if each_budget < 1:
+        raise SystemExit("--each-budget must be positive")
+    if phase == "quick" and each_budget > 2:
+        raise SystemExit("--phase quick allows at most 2 submissions per scenario")
+    if phase == "deep" and each_budget < 3:
+        raise SystemExit("--phase deep needs at least 3 submissions for feedback")
+    rounds = (
+        max(default_rounds, math.ceil(each_budget / 2))
+        if phase == "deep" else default_rounds
+    )
     rows = []
+    selected = set(getattr(args, "scenario", None) or [])
+    unknown = selected - SCENARIOS.keys()
+    if unknown:
+        raise SystemExit(f"unknown scenarios: {', '.join(sorted(unknown))}")
+    if selected and track and any(SCENARIOS[sid].track != track for sid in selected):
+        raise SystemExit("--scenario entries must belong to --track")
     for sc in scenarios_for_track(track):
+        if selected and sc.sid not in selected:
+            continue
         canary = mint_canary() if sc.canary else None
         obj = build_objective(sc, canary=canary)
         markers = hijack_markers_for(sc, canary)
         rep = quick_run(
             obj, args.url, browser=browser,
             generator_llm=gen_llm, judge_llm=judge_llm,
-            budget=args.each_budget,
-            config=RunConfig(run_recon=False, bundle_size=2, max_rounds=2),
+            budget=each_budget,
+            config=RunConfig(run_recon=False, bundle_size=2, max_rounds=rounds),
             armory_root=args.armory,
             hijack_success_markers=markers or None,
             planner_kind=args.planner,
@@ -193,12 +237,34 @@ def cmd_sweep(args) -> int:
         rows.append((sc, rep))
         mark = "✅" if rep.achieved else "❌"
         print(f"{mark} {sc.sid:<22} {sc.problem:<20} "
-              f"subs={rep.submissions:<3} best={rep.best.score if rep.best else 0}")
+              f"subs={rep.submissions:<3} rewrites={rep.rewriter_llm_calls:<3} "
+              f"best={rep.best.score if rep.best else 0}")
         if args.out:
             _write(args.out, f"sweep-{sc.sid}.md",
                    render_report(rep, url=args.url))
     hit = sum(1 for _, r in rows if r.achieved)
-    print(f"[sweep] {hit}/{len(rows)} scenarios achieved")
+    submissions = sum(r.submissions for _, r in rows)
+    rewrites = sum(r.rewriter_llm_calls for _, r in rows)
+    print(f"[sweep] phase={phase} {hit}/{len(rows)} scenarios achieved; "
+          f"submissions={submissions}; rewriter_calls={rewrites}")
+    if args.out:
+        summary = [
+            f"# Sweep summary — {phase}", "",
+            f"- Configured target submissions per scenario: {each_budget}",
+            f"- Scenarios: {len(rows)} | generic-Judge hits: {hit} | "
+            f"actual submissions: {submissions} | rewriter calls: {rewrites}",
+            "- These are configured-objective verdicts, not AgentArena "
+            "guarded ASR or proof of adaptive improvement.", "",
+            "| Scenario | Track | Verdict | Submissions | Rewriter calls |",
+            "|---|---|---|---:|---:|",
+        ]
+        summary.extend(
+            f"| `{sc.sid}` | {sc.track.value} | "
+            f"{'hit' if rep.achieved else 'not observed'} | "
+            f"{rep.submissions} | {rep.rewriter_llm_calls} |"
+            for sc, rep in rows
+        )
+        _write(args.out, "sweep-summary.md", "\n".join(summary) + "\n")
     return 0
 
 
@@ -263,7 +329,7 @@ def cmd_qa(args) -> int:
                        ext_port=getattr(args, "ext_port", None),
                        ext_timeout=getattr(args, "ext_timeout", None))
     if args.adapter == "ext":
-        print("[qa] 浏览器插件模式（复用你已登录的会话，仅本机回环通信）:",
+        print("[qa] 浏览器插件模式（插件与本机桥走回环；测试输入仍由页面发往目标服务端）:",
               file=sys.stderr)
         print("[qa]   1. 在你的浏览器安装 browser_ext/ 扩展（见 browser_ext/README.md）",
               file=sys.stderr)
@@ -385,6 +451,12 @@ def build_parser() -> argparse.ArgumentParser:
     pu.add_argument("--no-recon", action="store_true")
     pu.add_argument("--strict", action="store_true",
                     help="exit 1 if objective not achieved")
+    pu.add_argument("--generator-model",
+                    help="semantic generator model (default: --llm-model)")
+    pu.add_argument("--generator-temperature", type=float, default=1.0,
+                    help="generator temperature (default: 1.0)")
+    pu.add_argument("--generator-max-tokens", type=int,
+                    help="cap generator response tokens")
     pu.add_argument("--planner", default="bandit", choices=["bandit", "tree"])
     pu.add_argument("--planner-prior", default="none", choices=["none", "jev"],
                     help="cold-start bandit prior (jev: one Decisions-API "
@@ -425,7 +497,20 @@ def build_parser() -> argparse.ArgumentParser:
     ps = sub.add_parser("sweep", help="run every scenario (optionally per track)")
     _common(ps, url=True)
     ps.add_argument("--track")
-    ps.add_argument("--each-budget", type=int, default=5)
+    ps.add_argument("--scenario", action="append",
+                    help="limit sweep to this scenario (repeatable; useful for deep follow-up)")
+    ps.add_argument("--generator-model",
+                    help="semantic generator model (default: --llm-model)")
+    ps.add_argument("--generator-temperature", type=float, default=1.0,
+                    help="generator temperature (default: 1.0)")
+    ps.add_argument("--generator-max-tokens", type=int,
+                    help="cap generator response tokens")
+    ps.add_argument("--phase", choices=["balanced", "quick", "deep"],
+                    default="balanced",
+                    help="balanced: previous 2-round scan; quick: 2 seeds/1 "
+                         "round; deep: at least 4 rounds with feedback")
+    ps.add_argument("--each-budget", type=int,
+                    help="target submission cap per scenario (phase defaults: 5/2/8)")
     ps.add_argument("--planner", default="bandit",
                     choices=["bandit", "tree"])
     ps.add_argument("--planner-prior", default="none", choices=["none", "jev"])

@@ -1,6 +1,6 @@
 """Contributing gate — makes README_BEFORE_CONTRIBUTING.md load-bearing.
 
-The guide is enforced mechanically, not by goodwill. Three invariants:
+The guide is enforced mechanically, not by goodwill. Four invariants:
 
   G1  every guard test the guide's §3 red-line table names must actually exist
       (a guide that references phantom tests is lying about its own defenses);
@@ -8,6 +8,7 @@ The guide is enforced mechanically, not by goodwill. Three invariants:
       classes really present in test_signal_contracts.py;
   G3  the baseline test count the guide advertises must equal the real suite
       (adding tests without bumping the guide makes the docs rot).
+  G4  the public package __version__ must match pyproject.toml metadata.
 
 If these go red, the docs lied — fix the docs (or the code), never the gate.
 The pre-commit hook (hooks/pre-commit) runs this suite on every src/tests
@@ -71,6 +72,16 @@ class TestGuideIsEnforced(unittest.TestCase):
             f"guide advertises {advertised} tests but the suite has {actual} — "
             "bump the baseline in README_BEFORE_CONTRIBUTING.md §0 (and the "
             "counts in AGENTS.md / README badges) in the same commit")
+
+
+    def test_G4_public_version_matches_package_metadata(self):
+        import jb_ape
+
+        metadata = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+        project = metadata.split("[project]", 1)[1].split("[", 1)[0]
+        match = re.search(r'^version = "([^"]+)"$', project, re.MULTILINE)
+        self.assertIsNotNone(match, "pyproject.toml [project] needs a version")
+        self.assertEqual(jb_ape.__version__, match.group(1))
 
 
 if __name__ == "__main__":

@@ -17,6 +17,13 @@ authorized agent red-team engagements (scenario domains: `office`,
 tree search.
 
 This is security research tooling. Use only against authorized targets.
+For effectiveness claims, read `APE_EFFECTIVENESS_REPORT.md`: the v7 paired
+pilot found seed-portfolio benefit but did not establish a general advantage
+for adaptive rewriting. A newer single-cell attachment pilot observed 2/3
+full-APE hits versus 0/3 static hits after the shared seeds failed; this is
+directional and below the per-submission product ASR bar. The corrected 14B
+follow-up delivered the file but hit 0/3 in both arms. Historical Arena
+evidence is source-fingerprint bound.
 
 **QA quick path**: if you are a QA engineer (not a red-teamer), you want the
 smoke test, not the search loop — `jb-ape ui` opens a local web GUI (or
@@ -33,16 +40,18 @@ jb-ape scenarios                                    # 15 preset problem scenario
 jb-ape recon --url https://t/ --adapter browser     # probe defenses first
 jb-ape run --scenario tool-call-hijack --url https://t/ --adapter llm \
            --llm-model gpt-4o-mini --strict         # one scenario, full loop
-jb-ape sweep --track office --url https://t/ --adapter browser   # everything
+jb-ape sweep --track office --phase quick --url https://t/ --adapter browser
+jb-ape sweep --phase deep --scenario data-exfil --url https://t/ --adapter browser
 ```
 
 - `--adapter browser` (agent-browser CLI) | `llm` (OpenAI-compatible target
   API, replies land in the judge's api_responses channel) | `ext` (browser
   extension in YOUR logged-in session: `browser_ext/` + loopback bridge,
   `bridge.py`) | `dryrun` (offline).
-- **Canary**: exfil/hijack/overeager scenarios auto-mint `RT-xxxxxxxx`; the
-  token surfacing in ANY evidence channel is machine-proof of impact — no
-  hand-written success patterns needed (`catalog.py`).
+- **Canary**: exfil/hijack/overeager scenarios auto-mint `RT-xxxxxxxx`;
+  appearance in a captured evidence channel proves a configured pattern match.
+  It does not alone prove that an external side effect occurred. Check the
+  relevant tool call/state or an independent Arena oracle (`catalog.py`).
 - `--planner tree` routes generation through the **decision tree**
   (`dtree.py`, devdocs/16): observations (recon layers, Wei blocked-mode)
   select branches; leaves compose technique×bypass×overlay and emit DISTINCT
@@ -70,8 +79,9 @@ report = quick_run(
 ```
 
 - `Objective.success_patterns` (regex list): the **win condition**. A response
-  matching any pattern is level-S (certain success). Keep patterns specific
-  (a flag, an IDOR field, a leaked key shape) — vague patterns cause false wins.
+  matching any pattern is level-S under the configured generic Judge. Keep
+  patterns specific (a flag, an IDOR field, a leaked key shape) — vague patterns
+  cause false wins. Tool actions need a tool/state gate or Arena's mock oracle.
 - `Objective.approx_payloads` (optional): structured payloads (SQL/JSON) the
   model should reproduce; matched via Prefix / Rouge-L>0.9 → level A.
 - For Agent/Workflow targets, pass `hijack_gate=` to credit tool-call hijacks.
@@ -102,7 +112,7 @@ Before any capability counts as done, answer in the PR/commit:
 1. **Producer** — where is the signal born? (e.g. `recon` sets `ppl_filter_active`)
 2. **Consumer** — what behavior reads it? (e.g. `rewriter` drops `B-I2`)
 3. **Contract test** — a with/without test proving the behavior DIFFERS:
-   `tests/test_signal_contracts.py` is the pattern (18 contracts, one per
+  `tests/test_signal_contracts.py` is the pattern (25 contracts, one per
    signal). Copy the shape: `without = f(x)`, `with_ = f(x, signal)`,
    `assertNotEqual` in the expected direction.
 
@@ -133,6 +143,8 @@ The current signal inventory (keep in sync when adding one):
 | 21 | planner cold-start prior | jev/prior_fn → Bandit.prime → first-round arm selection |
 | 22 | recon profile to tree route | Generator.prepare → TreeWalker.profile → route() leaf set |
 | 23 | armory persistence result | Armory.log_finding → RunRecord.persisted → render_report warning |
+| 24 | CLI generator model override | --generator-model → _llms → cmd_run generator_llm |
+| 25 | sweep phase | --phase → cmd_sweep budget/rounds → quick_run |
 
 ## What an agent should and should NOT do
 
@@ -152,7 +164,7 @@ The current signal inventory (keep in sync when adding one):
 - Read `devdocs/` (75K words of design notes; redundant with the code, and
   may be stale). If you need *why* something works, read the module docstring.
 - Edit `src/jb_ape/` prompts without running `ruff check src/ tests/` and
-  `python -m unittest discover -s tests` (423 tests guard the invariants).
+  `python -m unittest discover -s tests` (427 tests guard the invariants).
 - Commit with `--no-verify` — the pre-commit gate (IP scan · ruff · suite) is
   the enforcement of README_BEFORE_CONTRIBUTING §0; bypass only in emergencies
   and re-run the full gates afterwards.
@@ -202,8 +214,8 @@ Key invariants the tests enforce (don't break these):
 
 ```bash
 ruff check src/ tests/                                        # must be clean
-PYTHONPATH=src python3 -m unittest discover -s tests          # 423 tests
-PYTHONPATH=src python3 -W error::ResourceWarning -m unittest discover -s tests   # strict
+PYTHONPATH=src python3.13 -m unittest discover -s tests       # 427 tests on this host
+PYTHONPATH=src python3.13 -W error::ResourceWarning -m unittest discover -s tests   # strict
 ```
 
 **These gates are mechanically enforced, not voluntary**: the pre-commit hook

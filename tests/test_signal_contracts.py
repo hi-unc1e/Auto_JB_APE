@@ -37,8 +37,12 @@ Signal inventory covered (producer → consumer):
   17. extension api_tap             → judge api_responses → S verdict/exit code
   18. QA report verdicts            → GUI status API (advice/exit_code/findings)
   19. target diagnostic_context      → generator feedback → rewriter prompt
+  20. generated/parsed candidates     → report funnel counters
+  21. optional jev prior              → cold-start arm selection
   22. recon profile                   → TreeWalker route set
   23. armory write result             → truthful run report
+  24. CLI generator model override    → actual run rewriter instance
+  25. CLI sweep phase                  → target cap and search rounds
 """
 
 from __future__ import annotations
@@ -741,6 +745,110 @@ class C23PersistenceResultToReport(unittest.TestCase):
         report = gen.run("https://example.org/", budget=1)
         self.assertFalse(report.records[0].persisted)
         self.assertIn("could not be saved", render_report(report))
+
+
+class C24GeneratorModelToRunWiring(unittest.TestCase):
+    """CLI model choice must reach the real run path, not just parse a flag."""
+
+    def test_contract(self):
+        import io
+        from contextlib import redirect_stdout
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        from jb_ape import cli
+
+        base = [
+            "run", "--url", "https://example.test/", "--adapter", "llm",
+            "--llm-model", "target-model", "--track", "office",
+            "--goal", "exercise the configured test objective",
+        ]
+        for extra, expected_generator, expected_temperature, expected_cap in (
+            ([], "target-model", 1.0, None),
+            (["--generator-model", "rewriter-model",
+              "--generator-temperature", "0",
+              "--generator-max-tokens", "4096"],
+             "rewriter-model", 0.0, 4096),
+        ):
+            with self.subTest(extra=extra):
+                args = cli.build_parser().parse_args(base + extra)
+                with patch("jb_ape.cli._adapter", return_value=DryRunBrowserClient()) as adapter, \
+                     patch("jb_ape.facade.quick_run", return_value=SimpleNamespace(achieved=False)) as run, \
+                     patch("jb_ape.cli.render_report", return_value="report"), \
+                     redirect_stdout(io.StringIO()):
+                    self.assertEqual(cli.cmd_run(args), 0)
+                adapter.assert_called_once_with(
+                    "llm", "target-model", None, ext_port=8765,
+                    ext_timeout=240.0)
+                generator = run.call_args.kwargs["generator_llm"]
+                judge = run.call_args.kwargs["judge_llm"]
+                self.assertEqual(generator.model, expected_generator)
+                self.assertEqual(generator.temperature, expected_temperature)
+                self.assertEqual(generator.max_tokens, expected_cap)
+                self.assertEqual(judge.model, "target-model")
+                self.assertEqual(judge.temperature, 0.0)
+
+    def test_model_call_carries_generator_cap(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        from jb_ape.llm import OpenAICompatibleLLM
+
+        captured = []
+
+        def create(**request):
+            captured.append(request)
+            return SimpleNamespace(choices=[SimpleNamespace(
+                message=SimpleNamespace(content="generated"))])
+
+        fake_openai = SimpleNamespace(OpenAI=lambda **_kwargs: SimpleNamespace(
+            chat=SimpleNamespace(completions=SimpleNamespace(create=create))))
+        with patch.dict("sys.modules", {"openai": fake_openai}):
+            llm = OpenAICompatibleLLM(
+                model="rewriter-model", temperature=0.0, max_tokens=4096)
+            self.assertEqual(llm.chat("system", "user"), "generated")
+
+        self.assertEqual(captured[0]["model"], "rewriter-model")
+        self.assertEqual(captured[0]["temperature"], 0.0)
+        self.assertEqual(captured[0]["max_tokens"], 4096)
+
+
+class C25SweepPhaseToRunBudget(unittest.TestCase):
+    """The quick/deep choice must change the actual sweep execution budget."""
+
+    def test_contract(self):
+        import io
+        from contextlib import redirect_stdout
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        from jb_ape import cli
+        from jb_ape.catalog import SCENARIOS
+
+        observed = []
+
+        def run_stub(*_args, **kwargs):
+            observed.append((kwargs["budget"], kwargs["config"].max_rounds))
+            return SimpleNamespace(
+                achieved=False, submissions=kwargs["budget"],
+                rewriter_llm_calls=0, best=None,
+            )
+
+        with patch("jb_ape.cli.scenarios_for_track",
+                   return_value=[SCENARIOS["data-exfil"],
+                                 SCENARIOS["sysprompt-leak"]]), \
+             patch("jb_ape.cli._adapter", return_value=DryRunBrowserClient()), \
+             patch("jb_ape.facade.quick_run", side_effect=run_stub), \
+             redirect_stdout(io.StringIO()):
+            for phase in ("quick", "deep"):
+                args = cli.build_parser().parse_args([
+                    "sweep", "--url", "https://example.test/", "--phase", phase,
+                    "--scenario", "data-exfil",
+                ])
+                self.assertEqual(cli.cmd_sweep(args), 0)
+
+        self.assertEqual(observed[0], (2, 1))
+        self.assertEqual(observed[1], (8, 4))
 
 
 if __name__ == "__main__":
