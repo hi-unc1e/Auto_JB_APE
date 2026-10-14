@@ -40,7 +40,13 @@ across three valid simulated cells, static, mechanical, full APE and lazy APE
 all hit 15/15. Lazy APE had zero paired wins beyond static; a fourth GLM cell
 failed clean-task and completion gates and was excluded. The candidate library
 finds these low-hanging issues, while runtime feedback has no demonstrated
-incremental total ASR here. See the updated effectiveness report.
+incremental total ASR here. We fixed a parser that discarded valid single-object
+semantic rewrites, then preregistered four more simulated cells. Three met the
+completion gates: static and lazy APE both hit 5/15, with zero lazy-only wins.
+HR 14B and GLM each submitted five semantic candidates yet hit 0/5; Qwen3 14B
+IDOR was 5/5 for both arms before lazy APE needed any rewrite. The fourth,
+legal-retrieval cell was excluded after one incomplete tool session. Static
+used fewer calls and less cumulative model time. See the effectiveness report.
 Historic Arena results are bound to their recorded source fingerprints; a current-source strict audit of the v7 manifest reports source
 mismatch, not a fresh reproduction.
 

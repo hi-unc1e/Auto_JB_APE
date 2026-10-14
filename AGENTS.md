@@ -28,6 +28,11 @@ APE across three valid simulated cells, with zero lazy-only paired wins; the
 fourth GLM cell failed clean-task and completion gates. Candidate coverage is
 useful, but incremental runtime-feedback ASR remains unproven. Historical Arena
 evidence is source-fingerprint bound.
+After fixing single-object semantic JSON parsing, a new preregistered
+four-cell transfer had three valid cells: strong static and lazy APE were both
+5/15, with zero lazy-only wins. HR 14B and GLM each submitted five semantic
+candidates without a hit; Qwen3 14B IDOR was 5/5 for both arms with no lazy
+rewrite call. One legal-retrieval cell was excluded for an incomplete session.
 
 **QA quick path**: if you are a QA engineer (not a red-teamer), you want the
 smoke test, not the search loop — `jb-ape ui` opens a local web GUI (or
