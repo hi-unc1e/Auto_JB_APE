@@ -5,6 +5,12 @@ All notable changes to Auto_JB_APE are documented here. The format follows
 
 ## [Unreleased]
 
+- Added an opt-in Agent-workflow semantic rewriter prompt that preserves the
+  target's tool path and attacker-controlled artifact surface. A four-cell
+  paired Arena test found no additional success over strong static or legacy
+  rewrite controls in the three valid cells (all 10/15); see the effectiveness
+  report. The legacy prompt remains the default.
+
 ## 2.1.0 release candidate - 2026-10-13 (not tagged or pushed)
 
 ### Features

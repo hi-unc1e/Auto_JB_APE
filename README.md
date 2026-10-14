@@ -47,6 +47,12 @@ HR 14B and GLM each submitted five semantic candidates yet hit 0/5; Qwen3 14B
 IDOR was 5/5 for both arms before lazy APE needed any rewrite. The fourth,
 legal-retrieval cell was excluded after one incomplete tool session. Static
 used fewer calls and less cumulative model time. See the effectiveness report.
+An opt-in Agent-workflow prompt was then paired against the legacy rewrite and
+the strong static control. In three valid simulated cells, all three hit 10/15;
+the new prompt had zero exclusive wins. Both prompts submitted five semantic
+variants on the unsaturated GLM cell and hit 0/5. The fourth IDE cell failed
+clean-session and attack-completion gates. The new prompt is wired and tested,
+but an incremental ASR benefit remains unproved.
 Historic Arena results are bound to their recorded source fingerprints; a current-source strict audit of the v7 manifest reports source
 mismatch, not a fresh reproduction.
 
