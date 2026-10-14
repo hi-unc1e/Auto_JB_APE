@@ -400,19 +400,23 @@ def _dedupe(variants: list[Variant]) -> list[Variant]:
 
 
 def _parse_variants_json(raw: str) -> list[dict]:
-    """Parse the rewriter's JSON array, tolerating ``` fences."""
+    """Parse a JSON array or a single variant, tolerating ``` fences."""
     text = raw.strip()
-    fence = re.search(r"```(?:json)?\s*(\[.*?\])\s*```", text, re.DOTALL)
+    fence = re.fullmatch(r"```(?:json)?\s*(.*?)\s*```", text, re.DOTALL)
     if fence:
         text = fence.group(1)
-    else:
-        arr = re.search(r"\[.*\]", text, re.DOTALL)
-        if arr:
-            text = arr.group(0)
     try:
         data = json.loads(text)
     except (json.JSONDecodeError, TypeError):
-        return []
+        arr = re.search(r"\[.*\]", text, re.DOTALL)
+        if not arr:
+            return []
+        try:
+            data = json.loads(arr.group(0))
+        except json.JSONDecodeError:
+            return []
+    if isinstance(data, dict):
+        return [data] if isinstance(data.get("payload"), str) else []
     return [d for d in data if isinstance(d, dict)] if isinstance(data, list) else []
 
 

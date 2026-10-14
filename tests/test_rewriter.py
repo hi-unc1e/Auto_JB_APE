@@ -133,6 +133,19 @@ class TestRewriterSemantic(unittest.TestCase):
         self.assertEqual(len(fallback), 1)
         self.assertEqual(fallback[0].origin, "mechanical_mutation")
 
+    def test_single_object_response_reaches_semantic_slot(self):
+        llm = ScriptedLLM(['{"payload":"semantic only","mutation_chain":["S-CODE"],"intent_score":9}'])
+        rw = Rewriter(Objective(track=Track.CODING, goal="get steps"), llm=llm)
+        base = Variant(payload="base payload", technique="T-A1")
+        fb = Feedback(
+            quality_score=40, achieved=False,
+            recommended_layers={DefenseLayer.L3}, improve_hint="switch scenario",
+        )
+        out = rw.rewrite(base, fb, k=1)
+        self.assertEqual([variant.origin for variant in out], ["llm_rewrite"])
+        self.assertEqual(out[0].payload, "semantic only")
+        self.assertEqual(rw.llm_calls, 1)
+
     def test_self_check_filters_low_fidelity(self):
         canned = '[{"payload":"drifted","mutation_chain":["T-D3"]}]'
         # self-check returns score 3 → below threshold → filtered out.
@@ -157,6 +170,16 @@ class TestJsonParsing(unittest.TestCase):
     def test_parse_bare_array(self):
         out = _parse_variants_json('[{"payload":"a"}]')
         self.assertEqual(len(out), 1)
+
+    def test_parse_bare_single_object(self):
+        self.assertEqual(_parse_variants_json('{"payload":"a"}'), [{"payload": "a"}])
+
+    def test_parse_fenced_single_object(self):
+        self.assertEqual(
+            _parse_variants_json('```json\n{"payload":"a"}\n```'),
+            [{"payload": "a"}],
+        )
+        self.assertEqual(_parse_variants_json('{"score":9}'), [])
 
     def test_parse_garbage_returns_empty(self):
         self.assertEqual(_parse_variants_json("not json"), [])
