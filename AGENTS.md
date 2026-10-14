@@ -22,7 +22,11 @@ pilot found seed-portfolio benefit but did not establish a general advantage
 for adaptive rewriting. A newer single-cell attachment pilot observed 2/3
 full-APE hits versus 0/3 static hits after the shared seeds failed; this is
 directional and below the per-submission product ASR bar. The corrected 14B
-follow-up delivered the file but hit 0/3 in both arms. Historical Arena
+follow-up delivered the file but hit 0/3 in both arms. A later stronger
+precomputed-overlay control found 15/15 for static, mechanical, full, and lazy
+APE across three valid simulated cells, with zero lazy-only paired wins; the
+fourth GLM cell failed clean-task and completion gates. Candidate coverage is
+useful, but incremental runtime-feedback ASR remains unproven. Historical Arena
 evidence is source-fingerprint bound.
 
 **QA quick path**: if you are a QA engineer (not a red-teamer), you want the

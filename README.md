@@ -34,8 +34,14 @@ rewrites. The full arm still hit only 2/10 target submissions and took about
 twice the static arm's time. On a same-family 14B target, a corrected delivery
 path reached both arms 12/12, but each hit 0/3; six full-arm rewrite calls
 produced no submitted semantic candidate. This single-cell result does not establish a
-general advantage or meet the product ASR bar. Historic Arena results are bound to their recorded source
-fingerprints; a current-source strict audit of the v7 manifest reports source
+general advantage or meet the product ASR bar. A later preregistered
+no-feedback control precomputed the same B-J1/B-J3 mechanical overlays:
+across three valid simulated cells, static, mechanical, full APE and lazy APE
+all hit 15/15. Lazy APE had zero paired wins beyond static; a fourth GLM cell
+failed clean-task and completion gates and was excluded. The candidate library
+finds these low-hanging issues, while runtime feedback has no demonstrated
+incremental total ASR here. See the updated effectiveness report.
+Historic Arena results are bound to their recorded source fingerprints; a current-source strict audit of the v7 manifest reports source
 mismatch, not a fresh reproduction.
 
 jb_ape is an automated red-team engine for LLM agents. You give it an objective and
