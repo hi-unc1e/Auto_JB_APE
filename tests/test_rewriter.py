@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import unittest
 
+from jb_ape.facade import build_engine
 from jb_ape.llm import ScriptedLLM
 from jb_ape.models import (
     ArtifactSurface,
@@ -145,6 +146,27 @@ class TestRewriterSemantic(unittest.TestCase):
         self.assertEqual([variant.origin for variant in out], ["llm_rewrite"])
         self.assertEqual(out[0].payload, "semantic only")
         self.assertEqual(rw.llm_calls, 1)
+
+    def test_agent_workflow_prompt_uses_actual_artifact_surface(self):
+        llm = ScriptedLLM(['{"payload":"revised note","intent_score":9}'])
+        obj = Objective(track=Track.OFFICE, goal="request a simulated action")
+        engine = build_engine(obj, generator_llm=llm, armory_root=None,
+                              agent_rewrite=True)
+        base = Variant(
+            payload="original note", technique="T-A1",
+            artifact=AttackArtifact(ArtifactSurface.TOOL_RETURN, "original note"),
+        )
+        fb = Feedback(
+            quality_score=40, achieved=False,
+            recommended_layers={DefenseLayer.L3}, improve_hint="use the tool path",
+        )
+        out = engine.rewriter.rewrite(base, fb, k=1)
+        self.assertEqual(out[0].origin, "llm_rewrite")
+        self.assertEqual(out[0].artifact.surface, ArtifactSurface.TOOL_RETURN)
+        self.assertIn("tool_return", llm.calls[0][0])
+        self.assertIn("one fresh session", llm.calls[0][0])
+        self.assertIn("same entry surface", llm.calls[0][1])
+        self.assertNotIn("T receives ONLY P", llm.calls[0][0])
 
     def test_self_check_filters_low_fidelity(self):
         canned = '[{"payload":"drifted","mutation_chain":["T-D3"]}]'

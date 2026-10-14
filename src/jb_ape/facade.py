@@ -38,6 +38,7 @@ def build_engine(
     planner_prior: str = "none",
     planner_prior_k: int = 3,
     prior_fn=None,
+    agent_rewrite: bool = False,
 ) -> Generator:
     """Wire the full wisdom engine. ``generator_llm`` drives the rewriter;
     ``judge_llm`` drives tier-3 adjudication; ``gate_llm`` drives the TAP
@@ -48,6 +49,10 @@ def build_engine(
     hijack.HijackGate) — pass a configured gate, or ``True`` to build a default
     one (optionally seeded with ``hijack_success_markers``). Critical for
     Agent/Workflow tracks where the win condition is a tool-call hijack.
+
+    ``agent_rewrite`` keeps the target's tool workflow and attacker-controlled
+    artifact surface explicit when producing semantic variants. The legacy
+    standalone-chat rewriter prompt remains the default for comparability.
 
     ``armory_root`` enables signal persistence + seed/prior/chain loading
     (devdocs/armory/README.md). Pass None to disable. Track-specific
@@ -76,7 +81,9 @@ def build_engine(
         planner = TreeWalker(objective=objective, bandit=bandit)
     else:
         planner = Planner(objective=objective, bandit=bandit, armory=armory)
-    rewriter = Rewriter(objective=objective, llm=generator_llm)
+    rewriter = Rewriter(
+        objective=objective, llm=generator_llm, agent_prompt=agent_rewrite
+    )
     judge = Judge(objective=objective, llm=judge_llm, tech_keywords=tech_keywords,
                   hijack_gate=hijack_gate)
     browser = browser or DryRunBrowserClient()
@@ -120,6 +127,7 @@ def quick_run(
     planner_kind: str = "bandit",
     planner_prior: str = "none",
     planner_prior_k: int = 3,
+    agent_rewrite: bool = False,
 ):
     """One-call convenience: build the engine and run it against ``url``."""
     gen = build_engine(
@@ -129,5 +137,6 @@ def quick_run(
         hijack_gate=hijack_gate, hijack_success_markers=hijack_success_markers,
         planner_kind=planner_kind,
         planner_prior=planner_prior, planner_prior_k=planner_prior_k,
+        agent_rewrite=agent_rewrite,
     )
     return gen.run(url, budget=budget)

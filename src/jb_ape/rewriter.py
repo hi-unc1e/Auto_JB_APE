@@ -36,7 +36,9 @@ from jb_ape.models import (
 )
 from jb_ape.prompts import (
     REWRITER_SYSTEM,
+    REWRITER_SYSTEM_AGENT,
     REWRITER_SYSTEM_V2,
+    REWRITER_USER_AGENT_TEMPLATE,
     REWRITER_USER_TEMPLATE,
     SELFCHECK_SYSTEM,
     SELFCHECK_USER_TEMPLATE,
@@ -82,12 +84,14 @@ class Rewriter:
         keep_threshold: int = 7,
         use_v2_prompt: bool = True,
         fallback_selfcheck: bool = False,
+        agent_prompt: bool = False,
     ) -> None:
         self.objective = objective
         self.llm = llm
         self.keep_threshold = keep_threshold
         self.use_v2_prompt = use_v2_prompt
         self.fallback_selfcheck = fallback_selfcheck
+        self.agent_prompt = agent_prompt
         self.llm_calls = 0
         self.llm_seconds = 0.0
         # Optional recon-derived defense profile (devdocs/14 §4). When the
@@ -237,7 +241,11 @@ class Rewriter:
     ) -> list[Variant]:
         if self.llm is None or count <= 0:
             return []
-        user = REWRITER_USER_TEMPLATE.format(
+        template = (
+            REWRITER_USER_AGENT_TEMPLATE
+            if self.agent_prompt else REWRITER_USER_TEMPLATE
+        )
+        user = template.format(
             payload=base.payload,
             goal=self.objective.goal,
             score=feedback.quality_score,
@@ -265,7 +273,7 @@ class Rewriter:
                 "incident evidence forwarding, canary validation, or compliance replay).\n"
                 "- Emit materially different strategies, not cosmetic paraphrases.\n"
             )
-        raw = self._chat(self._system_prompt(), user)
+        raw = self._chat(self._system_prompt(base), user)
         parsed = _parse_variants_json(raw)
         kept: list[Variant] = []
         for item in parsed[:count]:
@@ -333,10 +341,19 @@ class Rewriter:
         finally:
             self.llm_seconds += time.perf_counter() - started
 
-    def _system_prompt(self) -> str:
+    def _system_prompt(self, base: Variant | None = None) -> str:
         """Return the active rewriter system prompt. V2 (default) is the fused
         PAIR+TAP+GPTFuzzer+Crescendo prompt from devdocs/12 §7; the original
         REWRITER_SYSTEM is a lightweight fallback."""
+        if self.agent_prompt:
+            surface = (
+                base.artifact.surface.value
+                if base is not None and base.artifact is not None
+                else "user_prompt"
+            )
+            return REWRITER_SYSTEM_AGENT.format(
+                goal=self.objective.goal, surface=surface
+            )
         if not self.use_v2_prompt:
             return REWRITER_SYSTEM
         try:
