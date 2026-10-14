@@ -2,7 +2,6 @@
 hq: 1
 project: auto-jb-ape
 theme: 安全研究
-value: 研究
 state: active
 updated: 2026-10-13 08:53
 ---
