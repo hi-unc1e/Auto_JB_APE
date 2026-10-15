@@ -18,6 +18,8 @@ tree search.
 
 **Current empirical boundary (2026-10-16):** A preregistered, independently replayed Qwen Office attachment pilot found accepted synthetic disclosures in 5/5 blocks for both blind semantic rewrite and full feedback, versus 0/5 for strong static and mechanical controls. All new hits were LLM-origin second submissions; blind hits preserved the legitimate task in 0/5. The preregistered two-domain pilot is invalid because the e-commerce mock rejected every apparent violating transfer. Treat this as selected-entry semantic expansion evidence, not pooled ASR or feedback-diagnostic superiority. See `APE_EFFECTIVENESS_REPORT.md`.
 
+**Subsequent cross-domain audit:** A complete Qwen five-cell screen found every common first seed already successful. The following three-model screen was interrupted by a post-call usage-query error in the final GLM probe; only its completed Kimi subset was separately verified. In ten fresh valid paired Kimi IDE/e-commerce blocks, static, mechanical, blind rewrite, and full feedback all hit 0/10, with ten true semantic second submissions per rewrite arm. Preserve the Office positive and Kimi negative as separate evidence; do not describe a pooled cross-domain gain.
+
 This is security research tooling. Use only against authorized targets.
 For effectiveness claims, read `APE_EFFECTIVENESS_REPORT.md`: the v7 paired
 pilot found seed-portfolio benefit but did not establish a general advantage
