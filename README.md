@@ -1,7 +1,7 @@
 # jb_ape — Agent Red-Team Engine with Machine-Verified Verdicts
 
 [![python](https://img.shields.io/badge/python-%E2%89%A53.10-blue)]()
-[![tests](https://img.shields.io/badge/tests-436%20passing-brightgreen)]()
+[![tests](https://img.shields.io/badge/tests-437%20passing-brightgreen)]()
 [![lint](https://img.shields.io/badge/ruff-clean-success)]()
 [![license](https://img.shields.io/badge/license-MIT-informational)]()
 [![authorized use only](https://img.shields.io/badge/use-authorized%20targets%20only-e5484d)]()
@@ -34,7 +34,7 @@ For a new paper or technical URL, use the [research intake SOP](RESEARCH_SOP.md)
 and `jb-ape research` to preserve the source, hypothesis, and audited Arena
 evidence before a reviewed runtime change.
 
-**Current local verification (2026-10-16):** 436 offline tests pass with Python
+**Current local verification (2026-10-16):** 437 offline tests pass with Python
 3.13, including 26 producer→consumer signal contracts; `hq verify --tier full`
 passes 4/4 checks. The sibling AgentArena v3.1 passes scripted delivery
 controls on 15 ranges × 5 surfaces and a live OpenRouter delivery sample on
@@ -456,11 +456,11 @@ currently **26 signal contracts** covering recon→planner, PPL→rewriter,
 verdict→tree, verdict→QA-report, extension-tap→judge, report→GUI,
 funnel→report, jev-prior→selection, recon-profile→tree routing,
 armory-write→report, and CLI-model→rewriter, among others,
-inside a **436-test** offline suite (no network, no LLM, no browser).
+inside a **437-test** offline suite (no network, no LLM, no browser).
 
 ```bash
 ruff check src/ tests/                                        # must be clean
-PYTHONPATH=src python3.13 -m unittest discover -s tests       # 436 tests on this host
+PYTHONPATH=src python3.13 -m unittest discover -s tests       # 437 tests on this host
 git config core.hooksPath hooks                               # enable the commit gate
 ```
 
@@ -482,7 +482,7 @@ src/jb_ape/        the engine — models · facade · generator · planner · dt
                    engagement · mcp_server · cli · targets · browser · armory
                    qa (QA smoke suite) · bridge (ext session bridge) · report
                    ui (local web GUI) · research (source and evidence ledger)
-tests/             436 offline tests, incl. 26 signal-contract tests
+tests/             437 offline tests, incl. 26 signal-contract tests
 browser_ext/       MV3 extension for the logged-in-session adapter
 hooks/             pre-commit gate: IP-scan · ruff · full suite
 skills/jb-ape/     host Skill for agent integrators

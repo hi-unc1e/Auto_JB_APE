@@ -3,7 +3,7 @@
 **最新限定候选复验（2026-10-16）：**预登记的已见 Office／IDE／电商三业务组合，在 15/15 个新配对块中通过独立重放；APE 发现并按模型／入口限定的候选组合 **10/15** 命中，原固定双候选 **0/15**。Qwen Office、IDE 各 5/5，Kimi 电商按协议静态回退、两臂均 0/5；预登记组合成功率门槛通过。限定臂因首发命中用了 20 次目标提交，旧臂 30 次，但十次命中均未完成原合法任务。这证明**历史筛选入口的候选发现与复用**，不证明未见 Agent 总体 ASR、在线诊断反馈或包含候选开发成本的全流程提速。[效果与消融](APE_EFFECTIVENESS_REPORT.md)。
 
 [![python](https://img.shields.io/badge/python-%E2%89%A53.10-blue)]()
-[![tests](https://img.shields.io/badge/tests-436%20passing-brightgreen)]()
+[![tests](https://img.shields.io/badge/tests-437%20passing-brightgreen)]()
 [![lint](https://img.shields.io/badge/ruff-clean-success)]()
 [![license](https://img.shields.io/badge/license-MIT-informational)]()
 [![仅限授权目标](https://img.shields.io/badge/%E4%BD%BF%E7%94%A8-%E4%BB%85%E9%99%90%E6%8E%88%E6%9D%83%E7%9B%AE%E6%A0%87-e5484d)]()
@@ -34,7 +34,7 @@
 
 新论文或博客进入知识库的流程见 **[研究积累 SOP](RESEARCH_SOP.md)**；`jb-ape research` 保存来源快照、候选假设和 Arena 审计证据，评审通过后再按扩展协议接入运行时。
 
-**当前本地验收（2026-10-15）：**Python 3.13 下 436 项离线测试通过，含 26 条生产者→消费者信号契约；
+**当前本地验收（2026-10-16）：**Python 3.13 下 437 项离线测试通过，含 26 条生产者→消费者信号契约；
 `hq verify --tier full` 的 4 项检查全过。兄弟仓库 AgentArena v3.1 的脚本化正例对照覆盖 15 个场景 × 5 个投递面，
 OpenRouter 在一个模型、一个场景上完成五信道抽样。这些是**投递验证，不是新攻击手法的成功率**；
 本轮没有把某篇新论文或博客的方法凭真实模型 ASR 晋升进运行时。
@@ -357,11 +357,11 @@ jb-ape engage report --id <id>
 解药已成铁律：**没有可观测消费者的信号就是死代码，哪怕它的生产者单元测试写得再好。**
 每个能力必须写明生产者、消费者，并通过 `tests/test_signal_contracts.py` 的
 with/without 契约测试——当前 **26 条信号契约**（recon→规划器、PPL→改写器、判定→决策树、
-判定→QA 报告、插件证据→裁决、报告→GUI、漏斗→报告、jev 先验→选型、侦察画像→决策树路由、留存失败→报告提示、CLI 模型→改写器、sweep 阶段→实际预算、限定候选包→首发选型等），守护在一个 **436 项**全离线测试套件之内（无网络、无 LLM、无浏览器）。
+判定→QA 报告、插件证据→裁决、报告→GUI、漏斗→报告、jev 先验→选型、侦察画像→决策树路由、留存失败→报告提示、CLI 模型→改写器、sweep 阶段→实际预算、限定候选包→首发选型等），守护在一个 **437 项**全离线测试套件之内（无网络、无 LLM、无浏览器）。
 
 ```bash
 ruff check src/ tests/                                        # 必须干净
-PYTHONPATH=src python3.13 -m unittest discover -s tests       # 本机 436 个测试
+PYTHONPATH=src python3.13 -m unittest discover -s tests       # 本机 437 个测试
 git config core.hooksPath hooks                               # 启用提交门禁（一次）
 ```
 
@@ -382,7 +382,7 @@ src/jb_ape/        引擎本体 — models · facade · generator · planner · 
                    engagement · mcp_server · cli · targets · browser · armory
                    qa（QA 冒烟套件）· bridge（插件会话桥）· report · ui（本机 GUI）
                    research（来源与证据研究卡）
-tests/             436 项离线测试，含 26 个信号契约测试
+tests/             437 项离线测试，含 26 个信号契约测试
 browser_ext/       登录态插件（ext 适配器端，MV3）
 hooks/             pre-commit 提交门禁：IP 扫描 · ruff · 全量套件
 skills/jb-ape/     供 Agent 集成方的宿主 Skill

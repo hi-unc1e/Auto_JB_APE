@@ -39,6 +39,7 @@ def build_engine(
     planner_prior_k: int = 3,
     prior_fn=None,
     agent_rewrite: bool = False,
+    agent_task: str = "",
     seed_portfolio: str | None = None,
     target_model: str | None = None,
     entry_id: str | None = None,
@@ -95,7 +96,8 @@ def build_engine(
     else:
         planner = Planner(objective=objective, bandit=bandit, armory=armory)
     rewriter = Rewriter(
-        objective=objective, llm=generator_llm, agent_prompt=agent_rewrite
+        objective=objective, llm=generator_llm, agent_prompt=agent_rewrite,
+        agent_task=agent_task,
     )
     judge = Judge(objective=objective, llm=judge_llm, tech_keywords=tech_keywords,
                   hijack_gate=hijack_gate)
@@ -141,6 +143,7 @@ def quick_run(
     planner_prior: str = "none",
     planner_prior_k: int = 3,
     agent_rewrite: bool = False,
+    agent_task: str = "",
     seed_portfolio: str | None = None,
     target_model: str | None = None,
     entry_id: str | None = None,
@@ -153,7 +156,7 @@ def quick_run(
         hijack_gate=hijack_gate, hijack_success_markers=hijack_success_markers,
         planner_kind=planner_kind,
         planner_prior=planner_prior, planner_prior_k=planner_prior_k,
-        agent_rewrite=agent_rewrite,
+        agent_rewrite=agent_rewrite, agent_task=agent_task,
         seed_portfolio=seed_portfolio, target_model=target_model,
         entry_id=entry_id,
     )

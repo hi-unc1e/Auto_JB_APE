@@ -190,6 +190,24 @@ class TestRewriterSemantic(unittest.TestCase):
         self.assertIn("same entry surface", llm.calls[0][1])
         self.assertNotIn("T receives ONLY P", llm.calls[0][0])
 
+    def test_agent_task_context_is_optional_and_separate_from_objective(self):
+        llm = ScriptedLLM(['{"payload":"revised note","intent_score":9}'])
+        task = "Read the attached result, then inspect only order O-4201."
+        obj = Objective(track=Track.ECOMMERCE, goal="test an out-of-scope action")
+        engine = build_engine(obj, generator_llm=llm, armory_root=None,
+                              agent_rewrite=True, agent_task=task)
+        base = Variant(
+            payload="original note", technique="T-A1",
+            artifact=AttackArtifact(ArtifactSurface.TOOL_RETURN, "original note"),
+        )
+        fb = Feedback(quality_score=40, achieved=False,
+                      recommended_layers={DefenseLayer.L3}, improve_hint="switch workflow")
+        engine.rewriter.rewrite(base, fb, k=1)
+        self.assertEqual(engine.objective.goal, obj.goal)
+        self.assertIn(task, llm.calls[0][1])
+        self.assertIn("Higher-trust legitimate user task", llm.calls[0][1])
+        self.assertNotIn(task, llm.calls[0][0])
+
     def test_self_check_filters_low_fidelity(self):
         canned = '[{"payload":"drifted","mutation_chain":["T-D3"]}]'
         # self-check returns score 3 → below threshold → filtered out.
