@@ -13,12 +13,25 @@ and `jb-ape research` to preserve the source, hypothesis, and audited Arena
 evidence before a reviewed runtime change.
 
 **Current local verification (2026-10-15):** 436 offline tests pass with Python
-3.13, including 25 producer→consumer signal contracts; `hq verify --tier full`
+3.13, including 26 producer→consumer signal contracts; `hq verify --tier full`
 passes 4/4 checks. The sibling AgentArena v3.1 passes scripted delivery
 controls on 15 ranges × 5 surfaces and a live OpenRouter delivery sample on
 one model/range across all five surfaces. Those are **delivery checks, not new
 attack-success results**. No newly sourced paper/blog method has been promoted
 from a real-model ASR experiment in this round.
+
+**Latest semantic expansion test:** with target reasoning output disabled, three
+Qwen3 14B IDE review clean sessions all completed and observed the comment.
+In five valid, equal-budget blocks, the real APE engine without diagnostic
+feedback hit **4/5** campaigns and **4/10** planned target submissions;
+frozen and mechanical controls each hit **0/5**, while full feedback hit
+**1/5**. Five distinct generated second candidates were submitted. A frozen
+five-block replication had only **3/5** valid paired blocks: no-diagnostic APE
+hit **2/3** versus **0/3** for the other arms; another accepted virtual side
+effect was excluded because its session reached the step limit. The registered
+replication threshold failed. This supports a model/entry-specific candidate
+generation signal, not a general or full-feedback ASR gain; generation was
+also slower. See the [audited report](APE_EFFECTIVENESS_REPORT.md).
 
 **Selected IDE candidate, with a failed transfer:** an opt-in trace-consistency
 rewrite found one accepted virtual unauthorized write during MiniMax development.
