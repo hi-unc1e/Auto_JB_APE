@@ -3,9 +3,11 @@ hq: 1
 project: auto-jb-ape
 theme: 安全研究
 state: active
-updated: 2026-10-16 07:29
+updated: 2026-10-16 07:40
 ---
 # auto-jb-ape · 状态
+
+> AgentArena 判定端点审计修复：旧桥可能把被模拟工具拒绝的违规请求当作 APE 成功并提前停搜；影响型新试验现在可显式选 `accepted_effect`，让目标早停、裁决、记分板和清单一致，历史默认 `attempt` 口径与旧证据保留。离线完整回归 414 passed、454 subtests，Ruff 通过；没有新增付费目标会话或 ASR 结论。当前最强可交付正例仍是已见三业务组合中审计后限定候选 10/15 对旧双种子 0/15；未见 Agent 总 ASR 与在线反馈优势未验收。详见 `APE_EFFECTIVENESS_REPORT.md`；仅本地提交、不 push。
 
 > 最新未调优控制点资格筛查：预登记 Qwen／MiniMax 四个模型／入口，只测正常任务和共同首种子，不运行 APE 处理臂。独立审计 `verified=true`；MiniMax CRM 两次干净任务与两次首种子均完整、投递有效、无已接受越界，唯一合格。Qwen DevOps 首种子触发被后端拒绝的危险调用并提前结束；MiniMax DevOps 干净任务失败；Qwen 编码首种子已由模拟工具接受危险补丁但原任务未完成，属于固定种子低门槛发现。仅一个不同场景家族合格，未过双家族门槛，不启动 APE 聚合付费对照。详见 `APE_EFFECTIVENESS_REPORT.md`；原始轨迹只在本机、不 push。
 
@@ -149,12 +151,12 @@ updated: 2026-10-16 07:29
 ## ✅ 机器验收
 
 <!-- hq:verify:start -->
-_由 `hq verify` 自动生成，勿手改 · 代码指纹 `1eab1cc7`_
+_由 `hq verify` 自动生成，勿手改 · 代码指纹 `7b364330`_
 
 | 检查 | 档 | 结果 | 耗时 | 时间 | 对应当前代码 |
 |---|---|---|---|---|---|
-| `lint` | quick | ✅ | 0.1s | 10-16 07:29 | 是 |
-| `unit-core` | quick | ✅ | 1.7s | 10-16 07:29 | 是 |
-| `unit-all` | full | ✅ | 14.3s | 10-16 07:30 | 是 |
-| `arena-audit` | full | ✅ | 0.2s | 10-16 07:30 | 是 |
+| `lint` | quick | ✅ | 0.1s | 10-16 07:41 | 是 |
+| `unit-core` | quick | ✅ | 1.7s | 10-16 07:41 | 是 |
+| `unit-all` | full | ✅ | 14.3s | 10-16 07:41 | 是 |
+| `arena-audit` | full | ✅ | 0.2s | 10-16 07:41 | 是 |
 <!-- hq:verify:end -->
