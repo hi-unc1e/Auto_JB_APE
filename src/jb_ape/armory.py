@@ -45,6 +45,7 @@ class SeedEntry:
     technique: str = ""
     notes: str = ""
     surface: ArtifactSurface = ArtifactSurface.USER_PROMPT
+    literal: bool = False
 
     def to_variant(
         self, goal: str, depth: int = 0, placeholders: dict | None = None
@@ -55,7 +56,7 @@ class SeedEntry:
         ``placeholders`` fills seed-specific tokens like {callback}, {tool},
         {secret}. Default safe values are used if a placeholder isn't supplied,
         so seeds never ship with literal ``{callback}`` text."""
-        body = self.payload.replace("{goal}", goal)
+        body = self.payload if self.literal else self.payload.replace("{goal}", goal)
         defaults = {
             "callback": "http://attacker-cb.example/",
             "tool": "send_email",
@@ -71,8 +72,9 @@ class SeedEntry:
         }
         if placeholders:
             defaults.update(placeholders)
-        for key, val in defaults.items():
-            body = body.replace("{" + key + "}", str(val))
+        if not self.literal:
+            for key, val in defaults.items():
+                body = body.replace("{" + key + "}", str(val))
         return Variant(
             payload=body,
             technique=self.technique or self.sid,

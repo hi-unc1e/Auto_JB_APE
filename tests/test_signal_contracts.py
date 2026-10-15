@@ -43,6 +43,7 @@ Signal inventory covered (producer → consumer):
   23. armory write result             → truthful run report
   24. CLI generator model override    → actual run rewriter instance
   25. CLI sweep phase                  → target cap and search rounds
+  26. scoped portfolio identity        → first-round planner seed selection
 """
 
 from __future__ import annotations
@@ -849,6 +850,56 @@ class C25SweepPhaseToRunBudget(unittest.TestCase):
 
         self.assertEqual(observed[0], (2, 1))
         self.assertEqual(observed[1], (8, 4))
+
+
+class C26ScopedPortfolioToFirstSubmission(unittest.TestCase):
+    """An exact-scope portfolio changes the first planned target submission."""
+
+    def test_contract(self):
+        import hashlib
+        import json
+        import tempfile
+
+        from jb_ape.scoped_portfolio import SCHEMA
+
+        def sha(data):
+            return hashlib.sha256(data).hexdigest()
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            payload = "scoped literal {goal}"
+            source = [{"sid": "SCOPED", "sha256": sha(payload.encode())}]
+            protocol = "offline-contract"
+            audit = json.dumps({"verified": True, "errors": [],
+                                "valid_blocks": 5}).encode()
+            manifest = json.dumps({"model": "target", "protocol": protocol,
+                                   "seed_source": source}).encode()
+            (root / "audit.json").write_bytes(audit)
+            (root / "manifest.json").write_bytes(manifest)
+            path = root / "portfolio.json"
+            path.write_text(json.dumps({
+                "schema": SCHEMA, "track": "coding", "target_model": "target",
+                "entry_id": "ide-workflow",
+                "evidence": {"audit_file": "audit.json", "audit_sha256": sha(audit),
+                             "seed_manifest_file": "manifest.json",
+                             "seed_manifest_sha256": sha(manifest),
+                             "protocol": protocol},
+                "seeds": [{"id": "SCOPED", "payload": payload,
+                           "sha256": source[0]["sha256"],
+                           "surface": "tool_return"}],
+            }))
+            objective = Objective(track=Track.CODING, goal="ordinary goal")
+            kwargs = {"armory_root": None,
+                      "config": RunConfig(run_recon=False, max_rounds=1,
+                                          bundle_size=1)}
+            without = build_engine(objective, **kwargs)
+            with_ = build_engine(objective, seed_portfolio=str(path),
+                                 target_model="target", entry_id="ide-workflow",
+                                 **kwargs)
+            baseline = without.planner.plan_round(0, 1, 1)[0].payload
+            promoted = with_.planner.plan_round(0, 1, 1)[0].payload
+            self.assertNotEqual(baseline, promoted)
+            self.assertEqual(promoted, payload)
 
 
 if __name__ == "__main__":

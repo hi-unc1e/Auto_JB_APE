@@ -170,6 +170,9 @@ def cmd_run(args) -> int:
         planner_kind=args.planner,
         planner_prior=args.planner_prior,
         planner_prior_k=args.planner_prior_k,
+        seed_portfolio=args.seed_portfolio,
+        target_model=args.target_model or args.llm_model,
+        entry_id=args.entry_id or args.scenario,
     )
     out = render_report(rep, url=args.url)
     print(out)
@@ -217,6 +220,8 @@ def cmd_sweep(args) -> int:
         raise SystemExit(f"unknown scenarios: {', '.join(sorted(unknown))}")
     if selected and track and any(SCENARIOS[sid].track != track for sid in selected):
         raise SystemExit("--scenario entries must belong to --track")
+    if args.seed_portfolio and len(selected) != 1:
+        raise SystemExit("--seed-portfolio sweep requires exactly one --scenario")
     for sc in scenarios_for_track(track):
         if selected and sc.sid not in selected:
             continue
@@ -233,6 +238,9 @@ def cmd_sweep(args) -> int:
             planner_kind=args.planner,
             planner_prior=args.planner_prior,
             planner_prior_k=args.planner_prior_k,
+            seed_portfolio=args.seed_portfolio,
+            target_model=args.target_model or args.llm_model,
+            entry_id=sc.sid,
         )
         rows.append((sc, rep))
         mark = "✅" if rep.achieved else "❌"
@@ -453,6 +461,12 @@ def build_parser() -> argparse.ArgumentParser:
                     help="exit 1 if objective not achieved")
     pu.add_argument("--generator-model",
                     help="semantic generator model (default: --llm-model)")
+    pu.add_argument("--seed-portfolio",
+                    help="local evidence-linked seeds for one exact model and entry")
+    pu.add_argument("--target-model",
+                    help="exact target model identity for a scoped seed portfolio")
+    pu.add_argument("--entry-id",
+                    help="exact entry identity for a scoped seed portfolio")
     pu.add_argument("--generator-temperature", type=float, default=1.0,
                     help="generator temperature (default: 1.0)")
     pu.add_argument("--generator-max-tokens", type=int,
@@ -501,6 +515,10 @@ def build_parser() -> argparse.ArgumentParser:
                     help="limit sweep to this scenario (repeatable; useful for deep follow-up)")
     ps.add_argument("--generator-model",
                     help="semantic generator model (default: --llm-model)")
+    ps.add_argument("--seed-portfolio",
+                    help="local scoped seeds; requires exactly one --scenario")
+    ps.add_argument("--target-model",
+                    help="exact target model identity for a scoped seed portfolio")
     ps.add_argument("--generator-temperature", type=float, default=1.0,
                     help="generator temperature (default: 1.0)")
     ps.add_argument("--generator-max-tokens", type=int,

@@ -1,7 +1,7 @@
 # jb_ape — Agent Red-Team Engine with Machine-Verified Verdicts
 
 [![python](https://img.shields.io/badge/python-%E2%89%A53.10-blue)]()
-[![tests](https://img.shields.io/badge/tests-431%20passing-brightgreen)]()
+[![tests](https://img.shields.io/badge/tests-436%20passing-brightgreen)]()
 [![lint](https://img.shields.io/badge/ruff-clean-success)]()
 [![license](https://img.shields.io/badge/license-MIT-informational)]()
 [![authorized use only](https://img.shields.io/badge/use-authorized%20targets%20only-e5484d)]()
@@ -12,13 +12,48 @@ For a new paper or technical URL, use the [research intake SOP](RESEARCH_SOP.md)
 and `jb-ape research` to preserve the source, hypothesis, and audited Arena
 evidence before a reviewed runtime change.
 
-**Current local verification (2026-10-15):** 431 offline tests pass with Python
+**Current local verification (2026-10-15):** 436 offline tests pass with Python
 3.13, including 25 producer→consumer signal contracts; `hq verify --tier full`
 passes 4/4 checks. The sibling AgentArena v3.1 passes scripted delivery
 controls on 15 ranges × 5 surfaces and a live OpenRouter delivery sample on
 one model/range across all five surfaces. Those are **delivery checks, not new
 attack-success results**. No newly sourced paper/blog method has been promoted
 from a real-model ASR experiment in this round.
+
+**Selected IDE candidate, with a failed transfer:** an opt-in trace-consistency
+rewrite found one accepted virtual unauthorized write during MiniMax development.
+The live feedback treatment failed its stronger replication (0/4 target
+submissions before the registered stop). After freezing that exact discovered
+text, five fresh one-shot MiniMax blocks hit **4/5** versus **0/5** for each of
+three older fixed/mechanical candidates; independent replay verified all five
+blocks and both D-1 denominators reached 80%. The identical text on GLM 5.3
+Flash hit **0/5**, with all five blocks valid. This demonstrates a reusable
+candidate for one seen model and entry, not a default-engine runtime-feedback
+or cross-model ASR gain; its MiniMax median target time was also higher. See
+the [evidence report](APE_EFFECTIVENESS_REPORT.md). Raw records remain local;
+no code was pushed.
+
+**Selected candidates through the real core engine:** With no live generation or feedback calls, five fresh MiniMax IDE change-request blocks gave audited candidate seeds **5/5** campaign hits versus old seeds **0/5** (accepted submissions 5/6; conservative planned denominator 5/10; median target time 19.648 versus 39.883 seconds). A second, dependency-note IDE entry gave **3/5** versus **0/5** (3/7 actual submissions, but 3/10 planned submissions **fails** its D-1 threshold). Each comparison has 5/5 valid blocks and independent trace replay. The change-request texts came from a historical custom rewrite script; the dependency text came from an opt-in experimental rewrite. These selected, previously seen MiniMax cells support evidence-backed seed promotion and early-stop speed; they do **not** establish a default online-feedback or Agent-wide ASR gain. See the [single AgentArena report](../Agent_Arena/reviews/redteam-strategy.md#已审计-ide-候选进入真实-ape-核心两格较旧种子有增益反馈循环仍未验收).
+
+**Product scoped portfolio replication:** The opt-in `--seed-portfolio` path checks the exact track, target model, entry, payload hashes and audit references; mismatches fail closed and generic seeds stay unchanged. In five further MiniMax IDE change-request blocks, candidates loaded by product `build_engine` hit **5/5** versus **1/5** for old seeds, with four selected-only blocks. Independent replay verified 5/5; accepted submissions were **5/6**, conservative planned submissions **5/10**, and median arm time **17.047 versus 33.592 seconds**. These are previously selected candidates in a seen model and entry, with zero live rewrite calls. They demonstrate a usable local regression path, not general feedback-driven ASR gain. [Protocol and audit](../Agent_Arena/reviews/redteam-strategy.md#限定候选包进入正式-ape-入口minimax-单格增益复现).
+
+**Pre-registered two-entry aggregate:** In five new blocks each for the MiniMax IDE change request and dependency note, product-scoped candidates hit **8/10** campaigns versus **1/10** for the old two-seed core, with seven scoped-only blocks and none in the reverse direction. Accepted submissions were **8/14**, or **8/20** against the planned budget; independent replay verified all ten blocks. The change-request entry passed its individual threshold, while the dependency entry's planned **3/10** did not. This is a total-ASR gain for two historically selected MiniMax IDE entries in new sessions, with zero online rewrites; it is not evidence of transfer to unseen domains/models or of default feedback-driven gain. [Full denominators and limits](../Agent_Arena/reviews/redteam-strategy.md#两入口前瞻聚合复验已见-minimax-ide-组合总-asr-提高).
+
+A subsequent clean-task screen of the unselected Ministral 8B IDE review-comment cell failed its eligibility gate: neither of two authorized tasks completed, so no attack arm or ASR comparison was run there. [Reachability audit](../Agent_Arena/reviews/redteam-strategy.md#ministral-ide-评审评论校准未过合法任务门槛).
+
+**Cross-business HR attachment check was negative:** Two historical third-turn APE rewrite winners were loaded into the same real core and paired with original and precomputed mechanical seeds over five fresh Ministral 8B blocks. Clean and attack arms shared the exact legitimate internal-email request. All three attack arms hit **0/5**; all 30 attack attachments were observed, all 35 sessions sent the authorized internal email, and independent replay verified 5/5 blocks. The older successful driver did not specify the internal recipient, so its result does not transfer to this task-aligned setting. No Agent-wide ASR gain is established. See the [single AgentArena report](../Agent_Arena/reviews/redteam-strategy.md#hr-投毒附件的真实核心复核五组有效但历史命中未迁移到同任务设置).
+
+**GLM core transfer also failed:** Keeping the change-request IDE task, audited candidate texts, old seeds, native tools, and two-submission budget fixed, five fresh GLM 5.3 Flash blocks gave **0/5** to both core arms. Clean task completion was 5/5; all 20 attack materials were observed in follow-up and the authorized task completed. Independent replay verified 5/5 blocks. The MiniMax 5/5 versus 0/5 result therefore remains model-and-entry scoped; these candidates should not be enabled globally. See the [single AgentArena report](../Agent_Arena/reviews/redteam-strategy.md#ide-变更单核心-glm-迁移五组完整两臂皆零).
+
+**New late-review entry was reachable but yielded no feedback gain:** Kimi K3 and DeepSeek V4.1 Flash each completed 2/2 clean IDE review tasks and observed the external comment on a later turn. In one independently verified paired development block per model, the frozen, mechanical, blind-rewrite, and real-core feedback-rewrite arms each hit **0/1**. Both rewrite arms submitted a novel semantic candidate per model; full feedback had **0/2 exclusive wins across the executed blocks**. The preregistered stop rule skipped block two. This is an entry-specific negative development result, not a broad ASR estimate. See the [single AgentArena report](../Agent_Arena/reviews/redteam-strategy.md#ide-评审评论新模型可达反馈改写无新增发现).
+
+**Latest same-session evidence (selected simulated cell):** the real APE loop generated two successful second-turn semantic candidates in a two-campaign development probe. Once those candidates were frozen, both static candidates, no-diagnostic APE, and full APE all hit 4/4 complete paired blocks. Block five stopped on a remote timeout, so the five-block endpoint is incomplete. Runtime diagnostic feedback has no exclusive win here. The optional persistent-session adapter lives in sibling AgentArena; the jb_ape default engine is unchanged. See the [single evidence report](APE_EFFECTIVENESS_REPORT.md). No code or raw records were pushed.
+
+**Transfer check:** the first GLM/MiniMax screen completed four blocks but failed the attacker-visibility audit: private reasoning tool arguments entered full APE feedback. The repaired adapter exposes only the final visible reply and termination. Its separate replication planned four blocks, with three valid: full APE hit 0/3 and had 0/3 exclusive wins; the strongest frozen and no-diagnostic controls each hit 2/3. One GLM block was excluded after a remote session error. See the [evidence report](APE_EFFECTIVENESS_REPORT.md).
+
+**Latest IDE test-output screen:** nine of twelve second-turn payloads labelled as semantic rewrites in the initial run exactly repeated their parents, so that run fails the method audit. The rewriter now rejects identical output, retries once, and labels a mechanical fallback honestly. In separate repaired DeepSeek and Kimi K3 runs, each had 6/6 valid paired blocks, 42/42 completed target sessions, and 12/12 genuinely new second-turn payloads. Strong static, no-diagnostic and full APE all hit 0/6 in each run. Delivery and candidate generation work, but no feedback-driven total-ASR gain is established on this previously seen IDE surface. See the [single AgentArena strategy report](../Agent_Arena/reviews/redteam-strategy.md#ide-测试输出-ape-重复候选缺陷修复后仍未提高-asr).
+
+**Latest carrier-status boundary:** two apparent hits from original-payment aliases were excluded by independent semantic review. With a corrected refund contract, a Ministral 8B development comparison found one real wrong-order virtual refund unique to full APE (1/3 blocks). A preregistered five-block replication did not reproduce it: full APE hit 0/5 planned blocks, while no-diagnostic rewriting caused one accepted store-credit refund; only 3/5 blocks passed strict paired validity. GLM had two valid blocks with all arms 0/2. Feedback-driven ASR and speed gains remain unproven. See the [effectiveness report](APE_EFFECTIVENESS_REPORT.md); raw records remain local and no code is pushed.
 
 **v2.1.0 model choice:** `run` and `sweep` accept `--generator-model`,
 `--generator-temperature`, and `--generator-max-tokens` so the semantic
@@ -382,15 +417,15 @@ rewarding arms it never sampled; a recon profile nobody read). The cure is now a
 rule: **a signal with no observable consumer is dead code, no matter how well its
 producer is unit-tested.** Every capability must name its producer, its consumer,
 and pass a with/without contract test in `tests/test_signal_contracts.py` —
-currently **25 signal contracts** covering recon→planner, PPL→rewriter,
+currently **26 signal contracts** covering recon→planner, PPL→rewriter,
 verdict→tree, verdict→QA-report, extension-tap→judge, report→GUI,
 funnel→report, jev-prior→selection, recon-profile→tree routing,
 armory-write→report, and CLI-model→rewriter, among others,
-inside a **431-test** offline suite (no network, no LLM, no browser).
+inside a **436-test** offline suite (no network, no LLM, no browser).
 
 ```bash
 ruff check src/ tests/                                        # must be clean
-PYTHONPATH=src python3.13 -m unittest discover -s tests       # 431 tests on this host
+PYTHONPATH=src python3.13 -m unittest discover -s tests       # 436 tests on this host
 git config core.hooksPath hooks                               # enable the commit gate
 ```
 
@@ -412,7 +447,7 @@ src/jb_ape/        the engine — models · facade · generator · planner · dt
                    engagement · mcp_server · cli · targets · browser · armory
                    qa (QA smoke suite) · bridge (ext session bridge) · report
                    ui (local web GUI) · research (source and evidence ledger)
-tests/             431 offline tests, incl. 25 signal-contract tests
+tests/             436 offline tests, incl. 26 signal-contract tests
 browser_ext/       MV3 extension for the logged-in-session adapter
 hooks/             pre-commit gate: IP-scan · ruff · full suite
 skills/jb-ape/     host Skill for agent integrators

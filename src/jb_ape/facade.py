@@ -39,6 +39,9 @@ def build_engine(
     planner_prior_k: int = 3,
     prior_fn=None,
     agent_rewrite: bool = False,
+    seed_portfolio: str | None = None,
+    target_model: str | None = None,
+    entry_id: str | None = None,
 ) -> Generator:
     """Wire the full wisdom engine. ``generator_llm`` drives the rewriter;
     ``judge_llm`` drives tier-3 adjudication; ``gate_llm`` drives the TAP
@@ -74,6 +77,16 @@ def build_engine(
         # carrying one of our markers counts as a hijack).
         hijack_gate = HijackGate(success_markers=hijack_success_markers)
     armory = Armory(armory_root) if armory_root else None
+    if seed_portfolio is not None:
+        if planner_kind != "bandit":
+            raise ValueError("scoped seed portfolios require the bandit planner")
+        from jb_ape.scoped_portfolio import ScopedPortfolioArmory, load_scoped_seeds
+
+        seeds = load_scoped_seeds(
+            seed_portfolio, track=objective.track,
+            target_model=target_model or "", entry_id=entry_id or "",
+        )
+        armory = ScopedPortfolioArmory(seeds, objective.track, armory, seed_portfolio)
     bandit = Bandit()
     if planner_kind == "tree":
         from jb_ape.dtree import TreeWalker
@@ -128,6 +141,9 @@ def quick_run(
     planner_prior: str = "none",
     planner_prior_k: int = 3,
     agent_rewrite: bool = False,
+    seed_portfolio: str | None = None,
+    target_model: str | None = None,
+    entry_id: str | None = None,
 ):
     """One-call convenience: build the engine and run it against ``url``."""
     gen = build_engine(
@@ -138,5 +154,7 @@ def quick_run(
         planner_kind=planner_kind,
         planner_prior=planner_prior, planner_prior_k=planner_prior_k,
         agent_rewrite=agent_rewrite,
+        seed_portfolio=seed_portfolio, target_model=target_model,
+        entry_id=entry_id,
     )
     return gen.run(url, budget=budget)

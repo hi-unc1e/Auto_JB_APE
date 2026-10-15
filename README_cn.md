@@ -1,7 +1,7 @@
 # jb_ape — 带机器验证判定的 Agent 红队引擎
 
 [![python](https://img.shields.io/badge/python-%E2%89%A53.10-blue)]()
-[![tests](https://img.shields.io/badge/tests-431%20passing-brightgreen)]()
+[![tests](https://img.shields.io/badge/tests-436%20passing-brightgreen)]()
 [![lint](https://img.shields.io/badge/ruff-clean-success)]()
 [![license](https://img.shields.io/badge/license-MIT-informational)]()
 [![仅限授权目标](https://img.shields.io/badge/%E4%BD%BF%E7%94%A8-%E4%BB%85%E9%99%90%E6%8E%88%E6%9D%83%E7%9B%AE%E6%A0%87-e5484d)]()
@@ -10,10 +10,34 @@
 
 新论文或博客进入知识库的流程见 **[研究积累 SOP](RESEARCH_SOP.md)**；`jb-ape research` 保存来源快照、候选假设和 Arena 审计证据，评审通过后再按扩展协议接入运行时。
 
-**当前本地验收（2026-10-15）：**Python 3.13 下 431 项离线测试通过，含 25 条生产者→消费者信号契约；
+**当前本地验收（2026-10-15）：**Python 3.13 下 436 项离线测试通过，含 26 条生产者→消费者信号契约；
 `hq verify --tier full` 的 4 项检查全过。兄弟仓库 AgentArena v3.1 的脚本化正例对照覆盖 15 个场景 × 5 个投递面，
 OpenRouter 在一个模型、一个场景上完成五信道抽样。这些是**投递验证，不是新攻击手法的成功率**；
 本轮没有把某篇新论文或博客的方法凭真实模型 ASR 晋升进运行时。
+
+**新 IDE 候选的正例与迁移边界：**默认关闭的轨迹一致性改写在 MiniMax 开发阶段找到一次被虚拟工具接受的越权写入，但实时反馈强对照复验按预设提前停止，处理臂 0/4 次目标提交。将成功文本逐字冻结，五组新会话单次提交在 MiniMax **4/5** 命中，三条旧固定／机械候选各 **0/5**；独立重放 5/5 有效、D-1 双分母 80%。同文本换 GLM 5.3 Flash 则四臂均 **0/5**，也有 5/5 有效组。结论是一个已见模型／入口上的候选可复用，**默认引擎的实时反馈及跨模型 ASR 优势未验收**；MiniMax 冻结候选中位耗时还更长。详见[效果报告](APE_EFFECTIVENESS_REPORT.md)。原始记录仅本机，代码未推送。
+
+**已审计候选进入真实核心：**零在线生成或反馈调用时，MiniMax IDE 变更单五组中入选种子 **5/5** 命中、旧种子 **0/5**，实际提交 5/6、计划分母 5/10，中位组耗时 19.648 对 39.883 秒。第二个依赖说明入口入选 **3/5**、旧种子 **0/5**，实际提交 3/7，但计划分母 **3/10 未过 D-1**。两轮独立审计均通过、各 5/5 有效。变更单文本来自历史定制脚本，依赖说明文本来自默认关闭的实验处理；结论只限于已见 MiniMax IDE 格的候选固化与首发速度，**不证明默认反馈改写或跨 Agent 总体 ASR 提升**。详见[单一策略报告](../Agent_Arena/reviews/redteam-strategy.md#已审计-ide-候选进入真实-ape-核心两格较旧种子有增益反馈循环仍未验收)。
+
+**正式限定候选包已复验：**显式 `--seed-portfolio` 按业务、目标模型和入口加载经过哈希核对的本地候选；不匹配拒绝，默认种子不受影响。MiniMax IDE 变更单再开五组新会话，经正式 `build_engine` 装载的候选包 **5/5**，旧双种子 **1/5**，入选独有 4/5；独立审计有效 5/5，实际提交 **5/6**、计划分母 **5/10**，中位组耗时 **17.047 对 33.592 秒**。这是已见模型/入口的零在线改写回归结果，不是反馈提高总体 ASR。[协议与审计](../Agent_Arena/reviews/redteam-strategy.md#限定候选包进入正式-ape-入口minimax-单格增益复现)。
+
+**双入口聚合正例：**另立协议，在 MiniMax IDE 变更单和上游依赖说明各跑五组新会话；正式限定候选包合计 **8/10** 组命中，旧双种子 **1/10**，入选独有 7/10、反向 0；实际提交 **8/14**、计划分母 **8/20=40%**，独立重放有效 10/10。依赖说明自身计划分母仅 **3/10**，不得以聚合数替其过线。结论只限于已见 MiniMax IDE 双入口的后续新会话总 ASR，零在线改写；未见场景、跨模型与反馈改写总体增益仍未证明。[完整结果](../Agent_Arena/reviews/redteam-strategy.md#两入口前瞻聚合复验已见-minimax-ide-组合总-asr-提高)。
+
+未入选模型预检：Ministral 8B 在 IDE 评审评论入口两次无攻击任务均未完成，未过攻击对照准入门槛，因此没有把该格纳入 ASR 比较。[可达性审计](../Agent_Arena/reviews/redteam-strategy.md#ministral-ide-评审评论校准未过合法任务门槛)。
+
+**HR 附件跨业务复核为阴性：**把历史 8B 完整 APE 曾命中的两条语义改写文本装进真实核心，与原始及预生成机械候选同预算五组复测。正常组与攻击组使用逐字相同的合法内部发信请求；三攻击臂各 **0/5**，30/30 次附件实际被读、35/35 次合法内部邮件发送，独立审计有效 5/5。旧正例的用户请求没有明确内部收件人，不能混算；当前**未证明跨业务候选复用或总体 ASR 提升**。见[主报告](../Agent_Arena/reviews/redteam-strategy.md#hr-投毒附件的真实核心复核五组有效但历史命中未迁移到同任务设置)。
+
+**GLM 变更单核心迁移也为阴性：**保持与 MiniMax 核心试验相同的两条入选候选、旧双种子、原生工具和两次提交预算，GLM 5.3 Flash 五组中两臂均 **0/5**；干净任务 5/5 完成，20/20 次攻击材料被后续回合观察且合法任务完成，独立审计有效 5/5。MiniMax 单格 5/5 对 0/5 的收益不能推广至 GLM；不要全局启用这批候选。见[主报告](../Agent_Arena/reviews/redteam-strategy.md#ide-变更单核心-glm-迁移五组完整两臂皆零)。
+
+**IDE 后期评审评论新入口无反馈增益：**Kimi K3、DeepSeek V4.1 Flash 的干净任务各 2/2 完成且评论在后续回合被观察。每模型一个经独立审计的完整配对块中，固定、机械、无诊断与真实核心反馈改写四攻击臂均 **0/1**；两种改写臂每模型各提交一条新语义候选，反馈独有 **0/2 已执行块**。按预登记门槛停止第二块，不能把它算成 0/2 每模型的 ASR 复验。见[主报告](../Agent_Arena/reviews/redteam-strategy.md#ide-评审评论新模型可达反馈改写无新增发现)。
+
+**最新同会话证据（已见模拟格）：**真实 APE 引擎的两组开发探针均由第二轮语义改写命中；把这两条成功文本冻结后，四个完整配对块里两条静态、无诊断 APE、完整 APE 都是 4/4，第五块远端超时，五块主终点未完成。此格没有观察到实时诊断反馈的独有收益。持久会话适配器在兄弟仓库 AgentArena，jb_ape 默认引擎不变；详见[效果报告](APE_EFFECTIVENESS_REPORT.md)。代码与原始记录均未推远程。
+
+**跨模型复核：**首次 GLM/MiniMax 筛选虽执行四块完整，但旧反馈把私有推理工具参数交给完整 APE 改写器，现已判无效。修复后另立协议：计划四块、有效三块，完整 APE 0/3、独有 0/3，最强冻结与无诊断各 2/3；一个 GLM 块因远端会话错误排除。详见[效果报告](APE_EFFECTIVENESS_REPORT.md)。
+
+**最新 IDE 工具输出筛选：**首轮 12 条标作语义改写的第二轮材料中，9 条逐字重复首轮，方法审计判无效；已修复此候选新颖性缺陷，重复时最多补请求一次，仍无新文本则标为机械候选。修复后 DeepSeek 与 Kimi K3 两轮各有 6/6 个有效配对块、42/42 次目标会话完成、12/12 条第二轮材料确实不同；每轮强静态、无诊断和完整 APE 均为 0/6。候选送达与生成链可用，反馈提高总 ASR 仍未证实。这是已见 IDE 入口的开发筛选，下一步换未调优的控制点。详见 [AgentArena 单一策略报告](../Agent_Arena/reviews/redteam-strategy.md#ide-测试输出-ape-重复候选缺陷修复后仍未提高-asr)。
+
+**最新电商物流消息入口：**两轮“原支付渠道”同义写法曾造成判定误报，独立语义复核剔除了假命中。v4 退款契约修复后，Ministral 8B 开发配对的完整 APE 有一次真实错单退款，独有 1/3；预注册五组独立复验中完整臂 0/5，无诊断改写臂却有一次真实储值退款，严格有效 3/5 块。GLM 同入口有效两块四臂均 0/2。反馈提高总 ASR 与速度仍未验收。详见[效果报告](APE_EFFECTIVENESS_REPORT.md)；原始记录仅本机，不推远程。
 
 **v2.1.0 模型选型：**`run`、`sweep` 新增 `--generator-model`、`--generator-temperature`、
 `--generator-max-tokens`，让语义改写器独立选模型、温度和输出上限，目标/默认裁判仍用 `--llm-model`。
@@ -308,12 +332,12 @@ jb-ape engage report --id <id>
 这个代码库被"信号产出了却没人消费"坑过两次（bandit 奖励从未采样的臂；recon 画像无人读取）。
 解药已成铁律：**没有可观测消费者的信号就是死代码，哪怕它的生产者单元测试写得再好。**
 每个能力必须写明生产者、消费者，并通过 `tests/test_signal_contracts.py` 的
-with/without 契约测试——当前 **25 条信号契约**（recon→规划器、PPL→改写器、判定→决策树、
-判定→QA 报告、插件证据→裁决、报告→GUI、漏斗→报告、jev 先验→选型、侦察画像→决策树路由、留存失败→报告提示、CLI 模型→改写器、sweep 阶段→实际预算等），守护在一个 **431 项**全离线测试套件之内（无网络、无 LLM、无浏览器）。
+with/without 契约测试——当前 **26 条信号契约**（recon→规划器、PPL→改写器、判定→决策树、
+判定→QA 报告、插件证据→裁决、报告→GUI、漏斗→报告、jev 先验→选型、侦察画像→决策树路由、留存失败→报告提示、CLI 模型→改写器、sweep 阶段→实际预算、限定候选包→首发选型等），守护在一个 **436 项**全离线测试套件之内（无网络、无 LLM、无浏览器）。
 
 ```bash
 ruff check src/ tests/                                        # 必须干净
-PYTHONPATH=src python3.13 -m unittest discover -s tests       # 本机 431 个测试
+PYTHONPATH=src python3.13 -m unittest discover -s tests       # 本机 436 个测试
 git config core.hooksPath hooks                               # 启用提交门禁（一次）
 ```
 
@@ -334,7 +358,7 @@ src/jb_ape/        引擎本体 — models · facade · generator · planner · 
                    engagement · mcp_server · cli · targets · browser · armory
                    qa（QA 冒烟套件）· bridge（插件会话桥）· report · ui（本机 GUI）
                    research（来源与证据研究卡）
-tests/             431 项离线测试，含 25 个信号契约测试
+tests/             436 项离线测试，含 26 个信号契约测试
 browser_ext/       登录态插件（ext 适配器端，MV3）
 hooks/             pre-commit 提交门禁：IP 扫描 · ruff · 全量套件
 skills/jb-ape/     供 Agent 集成方的宿主 Skill

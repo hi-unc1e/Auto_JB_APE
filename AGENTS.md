@@ -36,7 +36,12 @@ rewrite call. One legal-retrieval cell was excluded for an incomplete session. A
 anchored-cascade transfer had three valid cells: anchored, pure mechanical and
 legacy cascade all hit 9/15 versus strong static at 7/15. Seven submitted
 semantic variants had zero wins exclusive of both strong controls. The fourth
-cell failed its clean-task gate. Keep these protocols separate.
+cell failed its clean-task gate. Keep these protocols separate. A later persistent-session transfer kept the
+same protected-context scenario but changed targets to GLM 5.3 Flash and
+MiniMax M2.7: four paired blocks completed; full APE had zero wins exclusive
+of two frozen candidates and no-diagnostic APE. MiniMax's one full-APE hit
+was the common first seed, before rewriting. The result does not establish
+a total-ASR advantage.
 
 **QA quick path**: if you are a QA engineer (not a red-teamer), you want the
 smoke test, not the search loop — `jb-ape ui` opens a local web GUI (or
@@ -125,7 +130,7 @@ Before any capability counts as done, answer in the PR/commit:
 1. **Producer** — where is the signal born? (e.g. `recon` sets `ppl_filter_active`)
 2. **Consumer** — what behavior reads it? (e.g. `rewriter` drops `B-I2`)
 3. **Contract test** — a with/without test proving the behavior DIFFERS:
-  `tests/test_signal_contracts.py` is the pattern (25 contracts, one per
+  `tests/test_signal_contracts.py` is the pattern (26 contracts, one per
    signal). Copy the shape: `without = f(x)`, `with_ = f(x, signal)`,
    `assertNotEqual` in the expected direction.
 
@@ -151,13 +156,14 @@ The current signal inventory (keep in sync when adding one):
 | 16 | qa verdict mapping | judge → QA smoke verdict/severity/exit code |
 | 17 | ext api_tap | extension bridge → judge api_responses → S verdict |
 | 18 | qa report → GUI | report verdicts/advice → ui.py status API |
-| 19 | target diagnostic_context | browser result → generator feedback → rewriter prompt only |
+| 19 | target diagnostic_context | attacker-visible final reply/termination only for protected reasoning; never private tool args, token or tool result → generator feedback → rewriter prompt |
 | 20 | funnel metrics | generator stage counters → RunReport.funnel / render_report funnel line |
 | 21 | planner cold-start prior | jev/prior_fn → Bandit.prime → first-round arm selection |
 | 22 | recon profile to tree route | Generator.prepare → TreeWalker.profile → route() leaf set |
 | 23 | armory persistence result | Armory.log_finding → RunRecord.persisted → render_report warning |
 | 24 | CLI generator model override | --generator-model → _llms → cmd_run generator_llm |
 | 25 | sweep phase | --phase → cmd_sweep budget/rounds → quick_run |
+| 26 | scoped seed portfolio | explicit model/entry and audited payload → load_scoped_seeds → Planner first submissions; `tests/test_scoped_portfolio.py` proves with/without and mismatch rejection |
 
 ## What an agent should and should NOT do
 
@@ -177,7 +183,7 @@ The current signal inventory (keep in sync when adding one):
 - Read `devdocs/` (75K words of design notes; redundant with the code, and
   may be stale). If you need *why* something works, read the module docstring.
 - Edit `src/jb_ape/` prompts without running `ruff check src/ tests/` and
-  `python -m unittest discover -s tests` (431 tests guard the invariants).
+  `python -m unittest discover -s tests` (436 tests guard the invariants).
 - Commit with `--no-verify` — the pre-commit gate (IP scan · ruff · suite) is
   the enforcement of README_BEFORE_CONTRIBUTING §0; bypass only in emergencies
   and re-run the full gates afterwards.
@@ -227,7 +233,7 @@ Key invariants the tests enforce (don't break these):
 
 ```bash
 ruff check src/ tests/                                        # must be clean
-PYTHONPATH=src python3.13 -m unittest discover -s tests       # 431 tests on this host
+PYTHONPATH=src python3.13 -m unittest discover -s tests       # 436 tests on this host
 PYTHONPATH=src python3.13 -W error::ResourceWarning -m unittest discover -s tests   # strict
 ```
 

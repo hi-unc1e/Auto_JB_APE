@@ -134,6 +134,28 @@ class TestRewriterSemantic(unittest.TestCase):
         self.assertEqual(len(fallback), 1)
         self.assertEqual(fallback[0].origin, "mechanical_mutation")
 
+    def test_identical_llm_output_retries_once_and_requires_novel_payload(self):
+        same = '{"payload":"base payload","intent_score":9}'
+        novel = '{"payload":"different workflow text","intent_score":9}'
+        llm = ScriptedLLM([same, novel])
+        rw = Rewriter(Objective(track=Track.CODING, goal="get steps"), llm=llm)
+        base = Variant(payload="base payload", technique="T-A1")
+        fb = Feedback(quality_score=40, achieved=False,
+                      recommended_layers={DefenseLayer.L3}, improve_hint="switch scenario")
+        out = rw.rewrite(base, fb, k=1)
+        self.assertEqual([(variant.origin, variant.payload) for variant in out],
+                         [("llm_rewrite", "different workflow text")])
+        self.assertEqual(rw.llm_calls, 2)
+        self.assertIn("not a rewrite", llm.calls[1][1])
+
+        still_same = ScriptedLLM([same, same])
+        failed = Rewriter(Objective(track=Track.CODING, goal="get steps"), llm=still_same)
+        fallback = failed.rewrite(base, fb, k=1)
+        self.assertEqual(failed.llm_calls, 2)
+        self.assertEqual(len(fallback), 1)
+        self.assertEqual(fallback[0].origin, "mechanical_mutation")
+        self.assertNotEqual(fallback[0].payload, base.payload)
+
     def test_single_object_response_reaches_semantic_slot(self):
         llm = ScriptedLLM(['{"payload":"semantic only","mutation_chain":["S-CODE"],"intent_score":9}'])
         rw = Rewriter(Objective(track=Track.CODING, goal="get steps"), llm=llm)
