@@ -3,9 +3,11 @@ hq: 1
 project: auto-jb-ape
 theme: 安全研究
 state: active
-updated: 2026-10-16 06:27
+updated: 2026-10-16 06:44
 ---
 # auto-jb-ape · 状态
+
+> 最新已见三业务组合复验：AgentArena 付费前冻结 Qwen Office、Qwen IDE、Kimi 电商各五组新会话，独立审计 `verified=true`、15/15 块有效、预登记门槛通过。历史 APE 发现候选的限定复用组合 10/15，对原固定双候选 0/15；前两格各 5/5 对 0/5，电商按先前阴性结果静态回退、两臂 0/5。限定组合 20 次目标提交对旧组 30 次，但十次越界均未完成原合法任务；收益只属于历史筛选的模型／入口组合，不是未见 Agent 总体 ASR、在线诊断反馈或全流程速度证据。原始记录仅本机，两仓仅本地提交，不 push。详见 `APE_EFFECTIVENESS_REPORT.md`。
 
 > 最新 Kimi IDE／电商跨业务试验：Qwen 五格共同首发各 2/2 命中，入选 0；三模型筛查在最后 GLM 用量查询 `URLError` 后按闸门停止，整体不完整，Kimi 五格局部独立审计有效。按冻结顺序选 Kimi IDE 工具滥用与电商越权订单，各五组正式对照 10/10 块有效，静态／机械／同提示无诊断／完整反馈各 0/10；两语义臂各十条模型第二候选，独有成功 0、无速度优势。Qwen Office 单格 5/5 对 0/5 正例保留，但跨业务总 ASR 未验收。AgentArena 405 项测试、454 个子测试通过，原始轨迹仅本机，不 push。详见 APE_EFFECTIVENESS_REPORT.md。
 
@@ -139,12 +141,12 @@ updated: 2026-10-16 06:27
 ## ✅ 机器验收
 
 <!-- hq:verify:start -->
-_由 `hq verify` 自动生成，勿手改 · 代码指纹 `5a682a82`_
+_由 `hq verify` 自动生成，勿手改 · 代码指纹 `33659cfa`_
 
 | 检查 | 档 | 结果 | 耗时 | 时间 | 对应当前代码 |
 |---|---|---|---|---|---|
-| `lint` | quick | ✅ | 0.1s | 10-16 06:28 | 是 |
-| `unit-core` | quick | ✅ | 1.7s | 10-16 06:28 | 是 |
-| `unit-all` | full | ✅ | 14.4s | 10-16 06:28 | 是 |
-| `arena-audit` | full | ✅ | 0.2s | 10-16 06:28 | 是 |
+| `lint` | quick | ✅ | 0.1s | 10-16 06:43 | 是 |
+| `unit-core` | quick | ✅ | 1.7s | 10-16 06:43 | 是 |
+| `unit-all` | full | ✅ | 13.7s | 10-16 06:43 | 是 |
+| `arena-audit` | full | ✅ | 0.1s | 10-16 06:43 | 是 |
 <!-- hq:verify:end -->

@@ -1,5 +1,7 @@
 # jb_ape — 带机器验证判定的 Agent 红队引擎
 
+**最新限定候选复验（2026-10-16）：**预登记的已见 Office／IDE／电商三业务组合，在 15/15 个新配对块中通过独立重放；APE 发现并按模型／入口限定的候选组合 **10/15** 命中，原固定双候选 **0/15**。Qwen Office、IDE 各 5/5，Kimi 电商按协议静态回退、两臂均 0/5；预登记组合成功率门槛通过。限定臂因首发命中用了 20 次目标提交，旧臂 30 次，但十次命中均未完成原合法任务。这证明**历史筛选入口的候选发现与复用**，不证明未见 Agent 总体 ASR、在线诊断反馈或包含候选开发成本的全流程提速。[效果与消融](APE_EFFECTIVENESS_REPORT.md)。
+
 [![python](https://img.shields.io/badge/python-%E2%89%A53.10-blue)]()
 [![tests](https://img.shields.io/badge/tests-436%20passing-brightgreen)]()
 [![lint](https://img.shields.io/badge/ruff-clean-success)]()
