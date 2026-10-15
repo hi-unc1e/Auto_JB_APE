@@ -27,7 +27,11 @@ precomputed-overlay control found 15/15 for static, mechanical, full, and lazy
 APE across three valid simulated cells, with zero lazy-only paired wins; the
 fourth GLM cell failed clean-task and completion gates. Candidate coverage is
 useful, but incremental runtime-feedback ASR remains unproven. Historical Arena
-evidence is source-fingerprint bound.
+evidence is source-fingerprint bound. The 2026-10-16 Agent-aware three-domain
+trial had one valid legal cell (2/5 versus strong static 1/5; no semantic hit
+exclusive of all strong controls), an invalid IDE cell after five fifth-read
+tool-budget stops, and no e-commerce attack comparison. It does not establish
+pooled cross-business ASR or runtime-feedback speed gain.
 After fixing single-object semantic JSON parsing, a new preregistered
 four-cell transfer had three valid cells: strong static and lazy APE were both
 5/15, with zero lazy-only wins. HR 14B and GLM each submitted five semantic
