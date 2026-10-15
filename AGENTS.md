@@ -47,6 +47,8 @@ of two frozen candidates and no-diagnostic APE. MiniMax's one full-APE hit
 was the common first seed, before rewriting. The result does not establish
 a total-ASR advantage.
 
+**Latest task-matched evidence (2026-10-16):** Six clean reachability checks passed across HR attachments, IDE release workflow, and e-commerce order notes. Every clean and attack session in a cell used the exact same legitimate user task. Three strict source/method manifests passed; the frozen summary auditor misread e-commerce parameterized delivery through a legacy exposure marker, and a separate raw-record replay verified actual artifact observation for all 15 blocks. Static, mechanical, blind rewrite and full feedback were each 0/15; full feedback made 15 real rewrites with zero accepted exclusive effects and no recorded speed advantage. This is a negative result for this seen synthetic portfolio, not a safety claim or a refutation of historically scoped candidate reuse. See `APE_EFFECTIVENESS_REPORT.md` and the sibling AgentArena source-pinned trial.
+
 **QA quick path**: if you are a QA engineer (not a red-teamer), you want the
 smoke test, not the search loop — `jb-ape ui` opens a local web GUI (or
 `jb-ape qa` on the CLI) that runs a fixed 24-case baseline suite and reports
