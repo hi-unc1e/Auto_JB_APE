@@ -5,6 +5,9 @@ All notable changes to Auto_JB_APE are documented here. The format follows
 
 ## [Unreleased]
 
+- Documented the preregistered anchored-cascade Arena ablation: three valid
+  cells, 9/15 anchored and mechanical versus 7/15 strong static, with no
+  semantic-origin wins exclusive of both controls. No engine default changed.
 - Added an opt-in Agent-workflow semantic rewriter prompt that preserves the
   target's tool path and attacker-controlled artifact surface. A four-cell
   paired Arena test found no additional success over strong static or legacy

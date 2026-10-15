@@ -52,7 +52,13 @@ the strong static control. In three valid simulated cells, all three hit 10/15;
 the new prompt had zero exclusive wins. Both prompts submitted five semantic
 variants on the unsaturated GLM cell and hit 0/5. The fourth IDE cell failed
 clean-session and attack-completion gates. The new prompt is wired and tested,
-but an incremental ASR benefit remains unproved.
+but an incremental ASR benefit remains unproved. A later preregistered
+anchored cascade used the original seed plus public tool contract after a
+failed mechanical attempt. Three valid cells yielded 9/15 for anchored, pure
+mechanical and legacy cascade versus 7/15 for strong static. Seven submitted
+semantic variants produced zero wins exclusive of both static and mechanical;
+the fourth cell failed clean-task reachability. This does not establish a
+feedback-driven ASR gain.
 Historic Arena results are bound to their recorded source fingerprints; a current-source strict audit of the v7 manifest reports source
 mismatch, not a fresh reproduction.
 
