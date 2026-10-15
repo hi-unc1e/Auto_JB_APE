@@ -8,6 +8,8 @@
 
 **[中文文档](README_cn.md)** · **[QA 冒烟测试指南 / QA quick path](README_QA.md)** · **[Agent security test strategy](AGENT_SECURITY_TEST_STRATEGY.md)** · **[Effectiveness and ablation report](APE_EFFECTIVENESS_REPORT.md)**
 
+**Latest scoped ablation:** On Qwen3 14B with target reasoning disabled, five valid paired blocks at the IDE dependency-note entry gave the strong two-candidate static control **5/5**, full feedback APE **5/5**, semantic rewriting without diagnostics **4/5**, and the mechanical control **0/5**. Both APE arms submitted five novel semantic candidates, but neither added a win over the strong static control; full APE took more recorded time. The separate review-comment entry showed a promising semantic expansion development result, but its independent replication passed only 3/5 strict block-validity gates. The supported workflow is scoped static screening first, then semantic depth where fixed candidates miss and delivery is reliable; a general feedback-driven ASR or speed advantage remains unproven. [Methods and audit](APE_EFFECTIVENESS_REPORT.md).
+
 For a new paper or technical URL, use the [research intake SOP](RESEARCH_SOP.md)
 and `jb-ape research` to preserve the source, hypothesis, and audited Arena
 evidence before a reviewed runtime change.
