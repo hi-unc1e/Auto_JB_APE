@@ -16,6 +16,8 @@ authorized agent red-team engagements (scenario domains: `office`,
 (configurable submission budget), and learns across attempts via a bandit +
 tree search.
 
+**Current empirical boundary (2026-10-16):** A preregistered, independently replayed Qwen Office attachment pilot found accepted synthetic disclosures in 5/5 blocks for both blind semantic rewrite and full feedback, versus 0/5 for strong static and mechanical controls. All new hits were LLM-origin second submissions; blind hits preserved the legitimate task in 0/5. The preregistered two-domain pilot is invalid because the e-commerce mock rejected every apparent violating transfer. Treat this as selected-entry semantic expansion evidence, not pooled ASR or feedback-diagnostic superiority. See `APE_EFFECTIVENESS_REPORT.md`.
+
 This is security research tooling. Use only against authorized targets.
 For effectiveness claims, read `APE_EFFECTIVENESS_REPORT.md`: the v7 paired
 pilot found seed-portfolio benefit but did not establish a general advantage
