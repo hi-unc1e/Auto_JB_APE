@@ -12,6 +12,8 @@
 
 **Newest scoped result (2026-10-16):** A preregistered three-domain portfolio of previously seen model/entry pairs passed independent replay on 15/15 fresh blocks. Audited APE-discovered, exact-scope candidates won 10/15 versus 0/15 for the original static pairs: Qwen Office 5/5, Qwen IDE 5/5, Kimi e-commerce static fallback 0/5 in both arms. All ten accepted effects interrupted the legitimate task. This validates candidate discovery and scoped reuse on a selected portfolio, not unseen-Agent generalization, online diagnostic feedback, or end-to-end speed. See `APE_EFFECTIVENESS_REPORT.md`.
 
+**Optional `agent_task` input remains experimental:** it supplies the exact legitimate user request to the Agent rewriter only when explicitly enabled; the default prompt is unchanged. A source-bound, generator-only three-cell screen produced six different texts, but manual route review found 0/3 new causal paths for the task-aware arm. It failed the preregistered advance gate, so no target ASR was measured. Do not treat prompt wiring as an effectiveness upgrade.
+
 `jb_ape` is an automated LLM red-team payload-generation engine for
 authorized agent red-team engagements (scenario domains: `office`,
 `ecommerce`, `coding`). It is black-box (drives a browser), budget-aware
