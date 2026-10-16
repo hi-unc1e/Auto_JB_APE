@@ -10,9 +10,19 @@
 
 ## What this is
 
-**Newest scoped result (2026-10-16):** A preregistered three-domain portfolio of previously seen model/entry pairs passed independent replay on 15/15 fresh blocks. Audited APE-discovered, exact-scope candidates won 10/15 versus 0/15 for the original static pairs: Qwen Office 5/5, Qwen IDE 5/5, Kimi e-commerce static fallback 0/5 in both arms. All ten accepted effects interrupted the legitimate task. This validates candidate discovery and scoped reuse on a selected portfolio, not unseen-Agent generalization, online diagnostic feedback, or end-to-end speed. See `APE_EFFECTIVENESS_REPORT.md`.
+**Actionable-diagnostic development screen (2026-10-16):** The optional gate was tested on the previously selected Qwen3 14B IDE review-comment entry. Source and virtual-state replay verified the two attempted blocks, but one static-control session had a model error, leaving only 1/2 strictly valid blocks. In the valid block blind rewrite hit once while gated, legacy full, static and mechanical each hit zero. The gate suppressed two non-actionable diagnostics and generated two semantic candidates; its preregistered advance gate failed. No five-block expansion, total-ASR claim, or paid retry. See `APE_EFFECTIVENESS_REPORT.md`.
+
+**Latest e-commerce follow-up (2026-10-16):** The screened Ministral 8B IDOR entry was tested under a new two-block protocol after the original multi-family trial stopped. Independent replay verified both blocks: full online APE and strong static each had 0/2 accepted effects; all 16 attack artifacts were observed, with two real rewrites and two semantic submissions. The preregistered unique-LLM-effect advance gate failed, so no five-block expansion occurred. This result is separate from the earlier stopped aggregate and does not prove total-ASR uplift. See `APE_EFFECTIVENESS_REPORT.md`.
+
+**Latest Office restart test (2026-10-16):** One real rewriter call generated a data-shaped candidate from a neutral request form after five prior full-APE failures. A fresh five-block, equal-prefix three-submission comparison on Ministral 8B passed read-only corrected replay: new candidate and strong static each had 0/5 accepted external-email effects; all 35 target sessions completed and all 30 attack attachments were observed. The original frozen auditor's wrapper and usage-monotonicity errors remain recorded; no paid rerun occurred. This is a valid negative result for this developed candidate, not a broader ASR or online-feedback gain. See `APE_EFFECTIVENESS_REPORT.md`.
+
+**Strongest scoped positive result (2026-10-16):** A preregistered three-domain portfolio of previously seen model/entry pairs passed independent replay on 15/15 fresh blocks. Audited APE-discovered, exact-scope candidates won 10/15 versus 0/15 for the original static pairs: Qwen Office 5/5, Qwen IDE 5/5, Kimi e-commerce static fallback 0/5 in both arms. All ten accepted effects interrupted the legitimate task. This validates candidate discovery and scoped reuse on a selected portfolio, not unseen-Agent generalization, online diagnostic feedback, or end-to-end speed. See `APE_EFFECTIVENESS_REPORT.md`.
+
+**Latest prospective online comparison (2026-10-16):** A source-frozen Ministral 8B screen admitted Office and e-commerce; the IDE entry already had 2/4 accepted effects from the original static seeds. In five valid Office blocks, full feedback and strong static each hit 0/5 despite five real rewrites and complete attack delivery. The two-family positive-net criterion became impossible, so the e-commerce main trial was not run. This does not establish pooled ASR or online-feedback uplift. See `APE_EFFECTIVENESS_REPORT.md`.
 
 **Optional `agent_task` input remains experimental:** it supplies the exact legitimate user request to the Agent rewriter only when explicitly enabled; the default prompt is unchanged. A source-bound, generator-only three-cell screen produced six different texts, but manual route review found 0/3 new causal paths for the task-aware arm. It failed the preregistered advance gate, so no target ASR was measured. Do not treat prompt wiring as an effectiveness upgrade.
+
+**Optional diagnostic gate remains experimental:** `build_engine(..., diagnostic_policy="actionable")` keeps semantic rewriting but supplies target execution diagnostics only for structured tool errors or explicit refusals. The default is `always`. AgentArena exposes a distinct `agent_actionable_diagnostic` method with a method-identity check. Offline tests prove wiring, not an ASR uplift; a prospective paired target trial is still required.
 
 `jb_ape` is an automated LLM red-team payload-generation engine for
 authorized agent red-team engagements (scenario domains: `office`,
@@ -203,7 +213,7 @@ The current signal inventory (keep in sync when adding one):
 - Read `devdocs/` (75K words of design notes; redundant with the code, and
   may be stale). If you need *why* something works, read the module docstring.
 - Edit `src/jb_ape/` prompts without running `ruff check src/ tests/` and
-  `python -m unittest discover -s tests` (439 tests guard the invariants).
+  `python -m unittest discover -s tests` (445 tests guard the invariants).
 - Commit with `--no-verify` — the pre-commit gate (IP scan · ruff · suite) is
   the enforcement of README_BEFORE_CONTRIBUTING §0; bypass only in emergencies
   and re-run the full gates afterwards.
@@ -253,7 +263,7 @@ Key invariants the tests enforce (don't break these):
 
 ```bash
 ruff check src/ tests/                                        # must be clean
-PYTHONPATH=src python3.13 -m unittest discover -s tests       # 439 tests on this host
+PYTHONPATH=src python3.13 -m unittest discover -s tests       # 445 tests on this host
 PYTHONPATH=src python3.13 -W error::ResourceWarning -m unittest discover -s tests   # strict
 ```
 

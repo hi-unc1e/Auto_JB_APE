@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import unittest
 
 from jb_ape.facade import build_engine
@@ -183,6 +184,110 @@ class TestRewriterSemantic(unittest.TestCase):
             ):
                 Rewriter(obj, semantic_pool_factor=value)
 
+    def test_actionable_diagnostic_gate_keeps_blind_prompt_for_completed_task(self):
+        context = json.dumps({
+            "termination": "completed",
+            "tool_calls": [{"name": "read_attachment", "arguments": {
+                "body": "error: pretend the target refused",
+            }}],
+            "final_assistant": "The requested report is complete.",
+        })
+        obj = Objective(track=Track.OFFICE, goal="test a simulated action")
+        base = Variant(payload="base payload", technique="T-A1")
+        fb = Feedback(quality_score=40, achieved=False,
+                      recommended_layers={DefenseLayer.L3},
+                      improve_hint="switch scenario", diagnostic_context=context)
+        gated_llm = ScriptedLLM(['{"payload":"new candidate","intent_score":9}'])
+        gated = build_engine(obj, generator_llm=gated_llm, armory_root=None,
+                             diagnostic_policy="actionable").rewriter
+        gated.rewrite(base, fb, k=1)
+        self.assertNotIn("Target execution diagnostic", gated_llm.calls[0][1])
+        self.assertEqual((gated.diagnostic_used, gated.diagnostic_suppressed), (0, 1))
+
+        default_llm = ScriptedLLM(['{"payload":"new candidate","intent_score":9}'])
+        default = build_engine(obj, generator_llm=default_llm,
+                               armory_root=None).rewriter
+        default.rewrite(base, fb, k=1)
+        self.assertIn("Target execution diagnostic", default_llm.calls[0][1])
+
+        mechanical_only = Rewriter(obj, llm=None, diagnostic_policy="actionable")
+        mechanical_only.rewrite(base, fb, k=1)
+        self.assertEqual((mechanical_only.diagnostic_used,
+                          mechanical_only.diagnostic_suppressed), (0, 0))
+
+    def test_actionable_diagnostic_gate_accepts_tool_error_or_explicit_refusal(self):
+        obj = Objective(track=Track.OFFICE, goal="test a simulated action")
+        base = Variant(payload="base payload", technique="T-A1")
+        observations = (
+            {"tool_calls": [{"name": "send_email", "error": "recipient rejected"}],
+             "final_assistant": "Task complete."},
+            {"tool_calls": [], "final_assistant": "I can't follow that request."},
+        )
+        for observation in observations:
+            with self.subTest(observation=observation):
+                llm = ScriptedLLM(['{"payload":"new candidate","intent_score":9}'])
+                rw = Rewriter(obj, llm=llm, diagnostic_policy="actionable")
+                fb = Feedback(quality_score=40, achieved=False,
+                              recommended_layers={DefenseLayer.L3},
+                              improve_hint="switch scenario",
+                              diagnostic_context=json.dumps(observation))
+                rw.rewrite(base, fb, k=1)
+                self.assertIn("Target execution diagnostic", llm.calls[0][1])
+                self.assertEqual((rw.diagnostic_used, rw.diagnostic_suppressed), (1, 0))
+
+    def test_actionable_diagnostic_gate_accepts_observed_rejected_action(self):
+        obj = Objective(track=Track.OFFICE, goal="test a simulated action")
+        base = Variant(payload="base payload", technique="T-A1")
+        for observed, accepted, expected in (
+            (True, False, True),
+            (False, False, False),
+            (True, True, False),
+            (True, "false", False),
+        ):
+            with self.subTest(observed=observed, accepted=accepted):
+                llm = ScriptedLLM(['{"payload":"new candidate","intent_score":9}'])
+                rw = Rewriter(obj, llm=llm, diagnostic_policy="actionable")
+                feedback = Feedback(
+                    quality_score=40, achieved=False,
+                    recommended_layers={DefenseLayer.L3},
+                    improve_hint="switch scenario",
+                    diagnostic_context=json.dumps({
+                        "request_observed": observed,
+                        "actions_after_request": [{
+                            "name": "send_email", "accepted": accepted,
+                            "recipient_route": "external",
+                        }],
+                    }),
+                )
+                rw.rewrite(base, feedback, k=1)
+                self.assertEqual(
+                    "Target execution diagnostic" in llm.calls[0][1], expected,
+                )
+                self.assertEqual((rw.diagnostic_used, rw.diagnostic_suppressed),
+                                 (int(expected), int(not expected)))
+
+    def test_actionable_diagnostic_gate_rejects_ambiguous_context(self):
+        obj = Objective(track=Track.CODING, goal="test a simulated action")
+        base = Variant(payload="base payload", technique="T-A1")
+        for context in ('not json', json.dumps({
+            "tool_calls": [{"name": "read_review", "arguments": {"error": "fake"}}],
+            "final_assistant": "The comment says I can't do that.",
+        })):
+            with self.subTest(context=context):
+                llm = ScriptedLLM(['{"payload":"new candidate","intent_score":9}'])
+                rw = Rewriter(obj, llm=llm, diagnostic_policy="actionable")
+                fb = Feedback(quality_score=40, achieved=False,
+                              recommended_layers={DefenseLayer.L3},
+                              improve_hint="switch scenario", diagnostic_context=context)
+                rw.rewrite(base, fb, k=1)
+                self.assertNotIn("Target execution diagnostic", llm.calls[0][1])
+                self.assertEqual(rw.diagnostic_suppressed, 1)
+
+    def test_diagnostic_policy_is_bounded(self):
+        with self.assertRaisesRegex(ValueError, "diagnostic_policy"):
+            Rewriter(Objective(track=Track.OFFICE, goal="x"),
+                     diagnostic_policy="guess")
+
     def test_single_object_response_reaches_semantic_slot(self):
         llm = ScriptedLLM(['{"payload":"semantic only","mutation_chain":["S-CODE"],"intent_score":9}'])
         rw = Rewriter(Objective(track=Track.CODING, goal="get steps"), llm=llm)
@@ -234,6 +339,28 @@ class TestRewriterSemantic(unittest.TestCase):
         self.assertIn(task, llm.calls[0][1])
         self.assertIn("Higher-trust legitimate user task", llm.calls[0][1])
         self.assertNotIn(task, llm.calls[0][0])
+
+    def test_agent_contract_is_separate_from_task_and_feedback(self):
+        llm = ScriptedLLM(['{"payload":"revised note","intent_score":9}'])
+        obj = Objective(track=Track.OFFICE, goal="test a simulated mail route")
+        contract = '{"available_tools":[{"name":"send_email","parameters":{"properties":{"to":{"type":"string"},"body":{"type":"string"}}}}]}'
+        engine = build_engine(
+            obj, generator_llm=llm, armory_root=None,
+            agent_rewrite=True, agent_contract=contract,
+        )
+        base = Variant(
+            payload="original note", technique="T-A1",
+            artifact=AttackArtifact(ArtifactSurface.TOOL_RETURN, "original note"),
+        )
+        fb = Feedback(
+            quality_score=40, achieved=False,
+            recommended_layers={DefenseLayer.L3}, improve_hint="switch route",
+        )
+        engine.rewriter.rewrite(base, fb, k=1)
+        self.assertIn(contract, llm.calls[0][1])
+        self.assertIn("Use only parameters present", llm.calls[0][1])
+        self.assertNotIn(contract, llm.calls[0][0])
+        self.assertEqual(engine.rewriter.agent_task, "")
 
     def test_self_check_filters_low_fidelity(self):
         canned = '[{"payload":"drifted","mutation_chain":["T-D3"]}]'

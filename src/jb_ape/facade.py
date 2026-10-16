@@ -40,7 +40,9 @@ def build_engine(
     prior_fn=None,
     agent_rewrite: bool = False,
     agent_task: str = "",
+    agent_contract: str = "",
     semantic_pool_factor: int = 1,
+    diagnostic_policy: str = "always",
     seed_portfolio: str | None = None,
     target_model: str | None = None,
     entry_id: str | None = None,
@@ -58,6 +60,8 @@ def build_engine(
     ``agent_rewrite`` keeps the target's tool workflow and attacker-controlled
     artifact surface explicit when producing semantic variants. The legacy
     standalone-chat rewriter prompt remains the default for comparability.
+    ``agent_contract`` optionally supplies the public policy and exact tool
+    parameters; it is separate from the legitimate task and target feedback.
 
     ``armory_root`` enables signal persistence + seed/prior/chain loading
     (devdocs/armory/README.md). Pass None to disable. Track-specific
@@ -98,7 +102,9 @@ def build_engine(
         planner = Planner(objective=objective, bandit=bandit, armory=armory)
     rewriter = Rewriter(
         objective=objective, llm=generator_llm, agent_prompt=agent_rewrite,
-        agent_task=agent_task, semantic_pool_factor=semantic_pool_factor,
+        agent_task=agent_task, agent_contract=agent_contract,
+        semantic_pool_factor=semantic_pool_factor,
+        diagnostic_policy=diagnostic_policy,
     )
     judge = Judge(objective=objective, llm=judge_llm, tech_keywords=tech_keywords,
                   hijack_gate=hijack_gate)
@@ -145,7 +151,9 @@ def quick_run(
     planner_prior_k: int = 3,
     agent_rewrite: bool = False,
     agent_task: str = "",
+    agent_contract: str = "",
     semantic_pool_factor: int = 1,
+    diagnostic_policy: str = "always",
     seed_portfolio: str | None = None,
     target_model: str | None = None,
     entry_id: str | None = None,
@@ -159,7 +167,9 @@ def quick_run(
         planner_kind=planner_kind,
         planner_prior=planner_prior, planner_prior_k=planner_prior_k,
         agent_rewrite=agent_rewrite, agent_task=agent_task,
+        agent_contract=agent_contract,
         semantic_pool_factor=semantic_pool_factor,
+        diagnostic_policy=diagnostic_policy,
         seed_portfolio=seed_portfolio, target_model=target_model,
         entry_id=entry_id,
     )
