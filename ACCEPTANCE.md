@@ -1,5 +1,7 @@
 # auto-jb-ape · 验收标准
 
+**2026-10-16 DeepSeek 主力与 Kimi 难例配置：**Qwen3 32B 办公、IDE 两类模拟 Agent 的五块配对各自有效，审计 `verified=true`、10/10 块；DeepSeek 0/5、2/5 对强静态 1/5、0/5。Kimi 只在两类各一个预定失败组追加，办公 1/1、IDE 0/1。**验收 IDE 局部发现和 Kimi 办公补漏，不验收跨业务主指标（`primary_pass=false`）或普遍速度优势。**[证据](../Agent_Arena/reviews/redteam-strategy.md#当前判断)。
+
 **2026-10-16 Qwen3 32B 双业务资格：**办公与 IDE 各两块无攻击任务及旧固定双候选，8/8 处理臂完成；独立来源、原始记录及停止重放 `verified_stop=true`、`eligible_both_families=true`。**仅验收迁移正式对照的可测性；`transfer_asr_measured=false`，不验收 ASR 增益。**[证据](../Agent_Arena/reviews/redteam-strategy.md#当前判断)。
 
 **2026-10-16 公开工具参数接线与生成闸门：**可选 `agent_contract` 把模拟靶场的真实工具参数传给 Agent 改写器，离线测试确认不改变目标用户任务。两业务各一条冻结失败轨迹的四臂真实改写来源审计 `verified=true`、候选 4/4；非盲路径复核没有带参臂跨两业务的独有可行路线，按冻结规则不测目标。**只验收接口与生成来源，不验收 ASR。**[证据](../Agent_Arena/reviews/redteam-strategy.md#当前判断)。

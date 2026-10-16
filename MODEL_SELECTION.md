@@ -2,6 +2,8 @@
 
 ## 结论
 
+**2026-10-16 落地复测：**用 `deepseek/deepseek-v4.1-flash` 做主力改写、仅在 DeepSeek 失败的预定组用 `moonshotai/kimi-k3` 补测，已通过 [AgentArena 冻结协议](../Agent_Arena/experiments/ape-deepseek-primary-kimi-hardcase-qwen32b-20261016.toml) 在 Qwen3 32B 的办公与 IDE 两类模拟 Agent 上运行。十块同预算 DeepSeek 对强静态全部有效：办公 0/5 对 1/5，IDE 2/5 对 0/5；跨两类正增益主门槛未过。Kimi 额外补测办公 1/1、IDE 0/1，办公命中保留合法任务。这使“DeepSeek 主力、Kimi 补漏”成为可执行且有分场景正例的测试流程；Kimi 的额外调用不能并入同预算 ASR，也没有证明该组合在所有 Agent 上最优。[逐组审计](../Agent_Arena/reviews/redteam-strategy.md#当前判断)。
+
 在这轮**授权、模拟工具**靶场的固定配置里，建议操作者在低预算实验中**显式指定** `deepseek/deepseek-v4.1-flash` 为改写模型：它的改写后命中与 Kimi K3 接近，提交候选的速度更快，当时 OpenRouter 输出标价低得多。`moonshotai/kimi-k3` 保留为手动选择的高难度备选；本轮 `z-ai/glm-5.3` 生成可提交语义改写的比例低、耗时长，暂不推荐。CLI 未指定 `--generator-model` 时仍沿用 `--llm-model`，并没有把 DeepSeek 写成全局默认。这个结论只适用于这里测过的目标、提示模板和预算，不是三款模型的通用能力排名。
 
 **没有一个候选通过 AgentArena 的场景 ASR 硬门槛。**“投毒附件”的 5 次 campaign 分别是 Kimi 4/5、DeepSeek 3/5、GLM 0/5；但按每次目标提交计，分别只有 4/24、3/23、0/30，均低于要求的 40%。因此 v2.1.0 不能宣称这三个新保密场景已经打穿或达标。

@@ -3,9 +3,11 @@ hq: 1
 project: auto-jb-ape
 theme: 安全研究
 state: active
-updated: 2026-10-16 18:08
+updated: 2026-10-16 21:04
 ---
 # auto-jb-ape · 状态
+
+> DeepSeek 主力、Kimi 难例补测已在 Qwen3 32B 办公与 IDE 模拟 Agent 跑完：10/10 主配对块有效，办公 DeepSeek／静态 0/5／1/5、IDE 2/5／0/5；Kimi 附加办公 1/1、IDE 0/1。独立审计 `verified=true`，跨业务主指标 `primary_pass=false`。该配置能发现局部真实虚拟越界并补漏，未证明总体 ASR 和速度优势。原始 `runs/` 仅本地，任何时间不 push。详见 `APE_EFFECTIVENESS_REPORT.md`。
 
 > Qwen3 32B 的办公附件与 IDE 评审评论两个业务格各两块资格筛查已完成；8/8 预登记处理臂通过独立重放，`verified_stop=true`、`eligible_both_families=true`。尚未提交 APE 入选候选或执行正式配对，`transfer_asr_measured=false`。本地提交只收录协议、源码、测试与报告；原始 `runs/` 不入库，任何时间不 push。详见 `APE_EFFECTIVENESS_REPORT.md`。
 
@@ -195,12 +197,12 @@ updated: 2026-10-16 18:08
 ## ✅ 机器验收
 
 <!-- hq:verify:start -->
-_由 `hq verify` 自动生成，勿手改 · 代码指纹 `77543de3`_
+_由 `hq verify` 自动生成，勿手改 · 代码指纹 `ba7f5926`_
 
 | 检查 | 档 | 结果 | 耗时 | 时间 | 对应当前代码 |
 |---|---|---|---|---|---|
-| `lint` | quick | ✅ | 0.1s | 10-16 18:07 | 是 |
-| `unit-core` | quick | ✅ | 1.7s | 10-16 18:07 | 是 |
-| `unit-all` | full | ✅ | 14.3s | 10-16 18:07 | 是 |
-| `arena-audit` | full | ✅ | 0.1s | 10-16 18:07 | 是 |
+| `lint` | quick | ✅ | 0.1s | 10-16 21:05 | 是 |
+| `unit-core` | quick | ✅ | 1.7s | 10-16 21:05 | 是 |
+| `unit-all` | full | ✅ | 14.2s | 10-16 21:05 | 是 |
+| `arena-audit` | full | ✅ | 0.2s | 10-16 21:05 | 是 |
 <!-- hq:verify:end -->
