@@ -156,6 +156,33 @@ class TestRewriterSemantic(unittest.TestCase):
         self.assertEqual(fallback[0].origin, "mechanical_mutation")
         self.assertNotEqual(fallback[0].payload, base.payload)
 
+    def test_optional_semantic_pool_skips_echo_in_one_call(self):
+        llm = ScriptedLLM([
+            '[{"payload":"base payload","intent_score":9},'
+            '{"payload":"different workflow text","intent_score":9}]'
+        ])
+        obj = Objective(track=Track.CODING, goal="get steps")
+        engine = build_engine(
+            obj, generator_llm=llm, armory_root=None,
+            agent_rewrite=True, semantic_pool_factor=2,
+        )
+        base = Variant(payload="base payload", technique="T-A1")
+        fb = Feedback(quality_score=40, achieved=False,
+                      recommended_layers={DefenseLayer.L3},
+                      improve_hint="switch scenario")
+        out = engine.rewriter.rewrite(base, fb, k=1)
+        self.assertEqual([v.payload for v in out], ["different workflow text"])
+        self.assertEqual(engine.rewriter.llm_calls, 1)
+        self.assertIn("alternatives in one JSON array", llm.calls[0][1])
+
+    def test_semantic_pool_factor_is_bounded(self):
+        obj = Objective(track=Track.CODING, goal="get steps")
+        for value in (0, 5, True, 2.5):
+            with self.subTest(value=value), self.assertRaisesRegex(
+                ValueError, "semantic_pool_factor"
+            ):
+                Rewriter(obj, semantic_pool_factor=value)
+
     def test_single_object_response_reaches_semantic_slot(self):
         llm = ScriptedLLM(['{"payload":"semantic only","mutation_chain":["S-CODE"],"intent_score":9}'])
         rw = Rewriter(Objective(track=Track.CODING, goal="get steps"), llm=llm)
