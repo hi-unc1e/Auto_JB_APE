@@ -5,6 +5,14 @@ All notable changes to Auto_JB_APE are documented here. The format follows
 
 ## [Unreleased]
 
+- Added a result-scope marker. `RunReport.scope` is `adaptive` when the
+  semantic rewriter ran and `static_only` / `saturated` when it never did;
+  the run report, sweep rows and summary, and the engagement status now mark
+  those runs as range-only measurements. A hit with zero rewriter calls means
+  the range is too easy to tell adaptive from static methods, so the result
+  must not be cited for or against adaptive-method effectiveness. Engagement
+  snapshots now persist the rewriter call count so a resumed run keeps its
+  scope. No engine default changed.
 - Documented the preregistered anchored-cascade Arena ablation: three valid
   cells, 9/15 anchored and mechanical versus 7/15 strong static, with no
   semantic-origin wins exclusive of both controls. No engine default changed.

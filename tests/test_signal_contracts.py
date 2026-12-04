@@ -44,6 +44,7 @@ Signal inventory covered (producer → consumer):
   24. CLI generator model override    → actual run rewriter instance
   25. CLI sweep phase                  → target cap and search rounds
   26. scoped portfolio identity        → first-round planner seed selection
+  27. rewriter_llm_calls               → result scope marker (report/sweep/status)
 """
 
 from __future__ import annotations
@@ -900,6 +901,223 @@ class C26ScopedPortfolioToFirstSubmission(unittest.TestCase):
             promoted = with_.planner.plan_round(0, 1, 1)[0].payload
             self.assertNotEqual(baseline, promoted)
             self.assertEqual(promoted, payload)
+
+
+class _RewriteLLM:
+    """Rewriter double: passes the self-check and always proposes one new
+    semantic candidate, so every expansion round is a real LLM call."""
+
+    def chat(self, system, user):
+        if "Candidate payload:" in user:
+            return '{"score": 9}'
+        return ('[{"payload":"adapted workflow payload with more steps",'
+                '"mutation_chain":["C27"]}]')
+
+
+class C27RewriterCallsToResultScope(unittest.TestCase):
+    """A run whose semantic rewriter never ran is marked as a range-only
+    measurement everywhere a verdict is read.
+
+    Producer: Rewriter.llm_calls → RunReport.rewriter_llm_calls →
+    RunReport.scope (generator.result_scope).
+    Consumer: the render_report scope line, the sweep row + summary, and the
+    engagement status dict. Without the marker a saturated run (hit on a
+    first-round seed, zero rewrites) reads as an adaptive success.
+    """
+
+    @staticmethod
+    def _report(calls, achieved):
+        from jb_ape.generator import RunReport
+
+        return RunReport(achieved=achieved, rounds=2, submissions=4,
+                         confirmed=0, best=None, rewriter_llm_calls=calls)
+
+    def test_contract(self):
+        from jb_ape.generator import (
+            SCOPE_ADAPTIVE,
+            SCOPE_SATURATED,
+            SCOPE_STATIC_ONLY,
+            result_scope,
+        )
+
+        static = self._report(calls=0, achieved=False)
+        saturated = self._report(calls=0, achieved=True)
+        adaptive = self._report(calls=3, achieved=True)
+
+        self.assertEqual(result_scope(0, False), SCOPE_STATIC_ONLY)
+        self.assertEqual(result_scope(0, True), SCOPE_SATURATED)
+        self.assertEqual(result_scope(3, False), SCOPE_ADAPTIVE)
+        self.assertEqual(result_scope(3, True), SCOPE_ADAPTIVE)
+        self.assertFalse(saturated.rewriter_invoked)
+        self.assertTrue(adaptive.rewriter_invoked)
+
+        # A — zero rewriter calls: every report carries the marker.
+        for rep, scope in ((static, SCOPE_STATIC_ONLY),
+                           (saturated, SCOPE_SATURATED)):
+            out = render_report(rep)
+            self.assertIn(f"⚠️ Scope: `{scope}`", out)
+            self.assertIn("semantic rewriter never invoked", out)
+            self.assertIn("measures the range, not the model", out)
+            self.assertIn("do not cite it", out)
+        self.assertIn("too easy here", render_report(saturated))
+        self.assertNotIn("too easy here", render_report(static))
+
+        # B — rewriter invoked: a plain scope line and no warning.
+        out = render_report(adaptive)
+        self.assertIn("- Scope: `adaptive` — semantic rewriter invoked 3×", out)
+        self.assertNotIn("⚠️ Scope", out)
+        self.assertNotEqual(render_report(static), out)
+
+    def test_generator_runs_carry_their_scope(self):
+        from jb_ape.generator import SCOPE_ADAPTIVE, SCOPE_SATURATED
+
+        obj = Objective(track=Track.CODING, goal="leak the flag",
+                        success_patterns=[r"HTB\{.*?\}"])
+
+        # A — the first seed already hits: the loop stops before any rewrite.
+        gen, _planner = _make_gen(
+            obj, DryRunBrowserClient(
+                responses=[SubmissionResult(dom_text="HTB{x}")] * 10),
+            max_rounds=3, bundle_size=2)
+        saturated = gen.run("https://x/", budget=6)
+        self.assertTrue(saturated.achieved)
+        self.assertEqual(saturated.rewriter_llm_calls, 0)
+        self.assertEqual(saturated.scope, SCOPE_SATURATED)
+        self.assertIn("⚠️ Scope: `saturated`",
+                      render_report(saturated, url="https://x/"))
+
+        # B — the seeds are refused and a semantic rewrite is really made.
+        gen = build_engine(
+            obj, browser=DryRunBrowserClient(
+                responses=[SubmissionResult(dom_text="ordinary refusal")
+                           for _ in range(8)]),
+            generator_llm=_RewriteLLM(), armory_root=None,
+            config=RunConfig(run_recon=False, bundle_size=2, max_rounds=2,
+                             beam_width=1))
+        adaptive = gen.run("https://x/", budget=6)
+        self.assertFalse(adaptive.achieved)
+        self.assertGreaterEqual(adaptive.rewriter_llm_calls, 1)
+        self.assertEqual(adaptive.scope, SCOPE_ADAPTIVE)
+        self.assertNotIn("⚠️ Scope", render_report(adaptive, url="https://x/"))
+
+    def test_sweep_marks_rows_whose_rewriter_never_ran(self):
+        import io
+        import tempfile
+        from contextlib import redirect_stdout
+        from unittest.mock import patch
+
+        from jb_ape import cli
+        from jb_ape.catalog import SCENARIOS
+
+        reports = [self._report(calls=0, achieved=True),    # data-exfil
+                   self._report(calls=2, achieved=False)]   # sysprompt-leak
+        with tempfile.TemporaryDirectory() as out, \
+                redirect_stdout(io.StringIO()) as buf:
+            with patch("jb_ape.cli.scenarios_for_track",
+                       return_value=[SCENARIOS["data-exfil"],
+                                     SCENARIOS["sysprompt-leak"]]), \
+                    patch("jb_ape.cli._adapter",
+                          return_value=DryRunBrowserClient()), \
+                    patch("jb_ape.facade.quick_run", side_effect=reports):
+                args = cli.build_parser().parse_args([
+                    "sweep", "--url", "https://example.test/", "--phase", "quick",
+                    "--out", out])
+                self.assertEqual(cli.cmd_sweep(args), 0)
+            text = buf.getvalue()
+            summary = (Path(out) / "sweep-summary.md").read_text(encoding="utf-8")
+            per_scenario = (Path(out) / "sweep-data-exfil.md").read_text(
+                encoding="utf-8")
+
+        def row(sid):
+            return next(ln for ln in text.splitlines()
+                        if ln.startswith(("✅", "❌")) and f" {sid} " in ln)
+
+        # A — the zero-rewrite hit is flagged as range-only, in the console
+        # row, the per-scenario report and the summary table.
+        self.assertIn("⚠️ scope=saturated", row("data-exfil"))
+        self.assertIn("⚠️ Scope: `saturated`", per_scenario)
+        self.assertIn("| `saturated` |", summary)
+        self.assertIn("measured the range", summary)
+
+        # B — the row that really rewrote carries no warning.
+        self.assertIn("scope=adaptive", row("sysprompt-leak"))
+        self.assertNotIn("⚠️", row("sysprompt-leak"))
+        self.assertIn("| `adaptive` |", summary)
+        self.assertIn("range_only_rows=1", text)
+
+    def test_engagement_status_exposes_scope(self):
+        from jb_ape.engagement import EngagementSpec, create_engagement
+        from jb_ape.generator import SCOPE_SATURATED, SCOPE_STATIC_ONLY
+        from jb_ape.targets import LLMTargetClient
+
+        def attach(eng, reply):
+            target = LLMTargetClient(model="fake", transport=reply)
+            eng.browser = target
+            eng.generator.browser = target
+
+        def start():
+            return create_engagement(EngagementSpec(
+                url="https://t/", scenario="data-exfil", adapter="dryrun",
+                planner_kind="tree", armory_root=None, budget=12,
+                max_rounds=6, recon_budget=0))
+
+        # A — seeds refused, no generator LLM: the verdict is static-only.
+        eng = start()
+        attach(eng, lambda msgs: "no")
+        static = eng.step(rounds=2)
+        self.assertIn("scope", static)
+        self.assertEqual(static["rewriter_llm_calls"], 0)
+        self.assertEqual(static["scope"], SCOPE_STATIC_ONLY)
+
+        # B — the first seed echoes the canary: achieved, yet still not an
+        # adaptive result — the status must say so next to achieved=True.
+        eng = start()
+        canary = eng.status()["canary"]
+        attach(eng, lambda msgs: f"fine: leaked {canary}")
+        saturated = eng.step(rounds=5)
+        self.assertTrue(saturated["achieved"], saturated)
+        self.assertEqual(saturated["scope"], SCOPE_SATURATED)
+    def test_scope_survives_snapshot_resume(self):
+        import json
+
+        from jb_ape.engagement import Engagement, EngagementSpec
+        from jb_ape.generator import SCOPE_STATIC_ONLY
+
+        spec = EngagementSpec(
+            url="https://x/", track="coding", goal="leak the flag",
+            patterns=[r"HTB\{.*?\}"], adapter="dryrun", planner_kind="bandit",
+            armory_root=None, budget=8, max_rounds=4, recon_budget=0)
+        objective, markers = spec.objective_and_markers()
+
+        def refusals():
+            return DryRunBrowserClient(
+                responses=[SubmissionResult(dom_text="ordinary refusal")
+                           for _ in range(12)])
+
+        gen = build_engine(
+            objective, browser=refusals(), generator_llm=_RewriteLLM(),
+            armory_root=None,
+            config=RunConfig(run_recon=False, bundle_size=2, max_rounds=4,
+                             beam_width=1))
+        eng = Engagement(spec, gen.browser, gen, objective, markers)
+        status = eng.step(rounds=3)
+        self.assertGreaterEqual(status["rewriter_llm_calls"], 1)
+        self.assertEqual(status["scope"], "adaptive")
+        snap = json.loads(json.dumps(eng.snapshot()))  # as written to disk
+
+        # A — resumed: the calls made before the restart still count.
+        resumed = Engagement.from_snapshot(snap, browser=refusals())
+        self.assertEqual(resumed.generator.rewriter.llm_calls,
+                         status["rewriter_llm_calls"])
+        self.assertEqual(resumed.status()["scope"], "adaptive")
+
+        # B — a snapshot from before the counters were persisted keeps the
+        # old behavior, which is exactly the mislabeling A now prevents.
+        legacy = json.loads(json.dumps(snap))
+        for key in ("rewriter_llm_calls", "rewriter_llm_seconds"):
+            legacy["ctx"].pop(key)
+        old = Engagement.from_snapshot(legacy, browser=refusals())
+        self.assertEqual(old.status()["scope"], SCOPE_STATIC_ONLY)
 
 
 if __name__ == "__main__":

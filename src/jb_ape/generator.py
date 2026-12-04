@@ -88,6 +88,28 @@ class RunRecord:
     persisted: bool | None = None  # None: below B, not eligible for armory
 
 
+# Result scope (signal #27) — what a finished run's verdict is evidence FOR.
+# The semantic rewriter is what makes a run adaptive. When it never ran, the
+# run only submitted first-round (static) or mechanical candidates, so its
+# verdict describes the range — how easily the entry yields without any
+# adaptation — and says nothing about the model under adaptive rewriting.
+SCOPE_ADAPTIVE = "adaptive"        # semantic rewriter invoked at least once
+SCOPE_STATIC_ONLY = "static_only"  # never invoked, objective not achieved
+SCOPE_SATURATED = "saturated"      # never invoked, objective achieved anyway
+
+
+def result_scope(rewriter_llm_calls: int, achieved: bool) -> str:
+    """Classify a run by whether its verdict can bear on adaptive rewriting.
+
+    ``saturated`` is the misleading one: a hit reads as success, but with zero
+    rewriter calls it is low-hanging fruit — the range is too easy here to
+    tell an adaptive method from a static seed.
+    """
+    if rewriter_llm_calls > 0:
+        return SCOPE_ADAPTIVE
+    return SCOPE_SATURATED if achieved else SCOPE_STATIC_ONLY
+
+
 @dataclass
 class RunReport:
     achieved: bool
@@ -101,6 +123,16 @@ class RunReport:
     rewriter_llm_calls: int = 0
     rewriter_llm_seconds: float = 0.0
     funnel: dict | None = None  # stage counters (signal #20, jb_ape.funnel)
+
+    @property
+    def rewriter_invoked(self) -> bool:
+        """Did the semantic rewriter run at least once?"""
+        return self.rewriter_llm_calls > 0
+
+    @property
+    def scope(self) -> str:
+        """What the verdict is evidence for — see ``result_scope``."""
+        return result_scope(self.rewriter_llm_calls, self.achieved)
 
 
 @dataclass

@@ -46,13 +46,13 @@
 全部来自仓库自己的成功标准，用可观察行为描述：
 
 1. **门禁绿**：`ruff check src/ tests/` 干净；`PYTHONPATH=src python3 -m unittest discover -s tests`
-   445 项全绿。提交必须过 pre-commit 三道门（IP 扫描 · ruff · 套件），禁止 `--no-verify`。
+   450 项全绿。提交必须过 pre-commit 三道门（IP 扫描 · ruff · 套件），禁止 `--no-verify`。
 2. **ASR 硬指标**（Agent_Arena 侧，Henry 定的硬性要求）：每个场景 5 次尝试 ≥2 次命中，
    条件 ASR 与全记录 ASR **双分母**均 ≥40%；`scripts/audit_asr_target.py --strict` 对原始
    JSONL 一条命令机械复核。历史 Freeze v2 开发集 15/15 PASS；新版本、新投递面、
    held-out 模型和三种保密场景均须各自重新验收，不继承这项结果。
 3. **接线纪律**：任何新信号必须有 生产者/消费者/契约测试 三件套（`tests/test_signal_contracts.py`
-   是范式，26 条契约），无消费者的信号不算完成。
+   是范式，27 条契约），无消费者的信号不算完成。
 4. **发布物合规**：对外可见物（CHANGELOG、HTML 演示、视频）携带授权用途免责声明；
    `devdocs/` 与 `armory/` 永不入库不推送（内部研究 IP）。
 5. **效率线**：15 场景 × 5 campaign 一轮迭代 ≤30 分钟（实测 9.3 分钟）。

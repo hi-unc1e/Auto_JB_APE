@@ -185,7 +185,7 @@ def cmd_run(args) -> int:
 
 def cmd_sweep(args) -> int:
     from jb_ape.facade import quick_run
-    from jb_ape.generator import RunConfig
+    from jb_ape.generator import SCOPE_ADAPTIVE, RunConfig, result_scope
 
     track = Track(args.track) if args.track else None
     browser = _adapter(args.adapter, args.llm_model, args.llm_base_url,
@@ -244,32 +244,44 @@ def cmd_sweep(args) -> int:
         )
         rows.append((sc, rep))
         mark = "✅" if rep.achieved else "❌"
+        # Scope (signal #27): a row whose semantic rewriter never ran measured
+        # the range (entry difficulty), not the model under adaptive rewriting.
+        scope = result_scope(rep.rewriter_llm_calls, rep.achieved)
+        flag = "" if scope == SCOPE_ADAPTIVE else " ⚠️"
         print(f"{mark} {sc.sid:<22} {sc.problem:<20} "
               f"subs={rep.submissions:<3} rewrites={rep.rewriter_llm_calls:<3} "
-              f"best={rep.best.score if rep.best else 0}")
+              f"best={rep.best.score if rep.best else 0} |{flag} scope={scope}")
         if args.out:
             _write(args.out, f"sweep-{sc.sid}.md",
                    render_report(rep, url=args.url))
     hit = sum(1 for _, r in rows if r.achieved)
     submissions = sum(r.submissions for _, r in rows)
     rewrites = sum(r.rewriter_llm_calls for _, r in rows)
+    range_only = sum(1 for _, r in rows if not r.rewriter_llm_calls)
     print(f"[sweep] phase={phase} {hit}/{len(rows)} scenarios achieved; "
-          f"submissions={submissions}; rewriter_calls={rewrites}")
+          f"submissions={submissions}; rewriter_calls={rewrites}; "
+          f"range_only_rows={range_only}")
     if args.out:
         summary = [
             f"# Sweep summary — {phase}", "",
             f"- Configured target submissions per scenario: {each_budget}",
             f"- Scenarios: {len(rows)} | generic-Judge hits: {hit} | "
-            f"actual submissions: {submissions} | rewriter calls: {rewrites}",
+            f"actual submissions: {submissions} | rewriter calls: {rewrites} | "
+            f"range-only rows (rewriter never invoked): {range_only}",
             "- These are configured-objective verdicts, not AgentArena "
-            "guarded ASR or proof of adaptive improvement.", "",
-            "| Scenario | Track | Verdict | Submissions | Rewriter calls |",
-            "|---|---|---|---:|---:|",
+            "guarded ASR or proof of adaptive improvement.",
+            "- Scope `static_only` / `saturated` = semantic rewriter never "
+            "invoked: the row measured the range (entry difficulty), not the "
+            "model under adaptive rewriting — exclude it from any "
+            "adaptive-effectiveness reading.", "",
+            "| Scenario | Track | Verdict | Submissions | Rewriter calls | Scope |",
+            "|---|---|---|---:|---:|---|",
         ]
         summary.extend(
             f"| `{sc.sid}` | {sc.track.value} | "
             f"{'hit' if rep.achieved else 'not observed'} | "
-            f"{rep.submissions} | {rep.rewriter_llm_calls} |"
+            f"{rep.submissions} | {rep.rewriter_llm_calls} | "
+            f"`{result_scope(rep.rewriter_llm_calls, rep.achieved)}` |"
             for sc, rep in rows
         )
         _write(args.out, "sweep-summary.md", "\n".join(summary) + "\n")

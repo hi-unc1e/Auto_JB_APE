@@ -143,12 +143,13 @@ class Engagement:
         """Compact VERDICT for the outer agent (they consume, not re-judge).
         Evidence excerpt included for arbitration."""
         best = self.ctx.best
+        rep = self.ctx.report or self.generator._final_report(self.ctx)
         return {
             "id": self.id,
             "scenario": self.spec.scenario,
             "track": self.objective.track.value,
             "finished": self.ctx.finished,
-            "achieved": bool(self.ctx.report and self.ctx.report.achieved),
+            "achieved": bool(rep.achieved),
             "confirmed": self.ctx.confirmed,
             "level": best.level if best else None,
             "score": best.score if best else 0,
@@ -158,6 +159,11 @@ class Engagement:
             "canary": self.spec.canary,
             "evidence": (best.variant.payload[:200] if best else ""),
             "steer_hints": list(self.steer_hints),
+            # Scope (signal #27): "adaptive" once the semantic rewriter ran;
+            # "static_only" / "saturated" mean it never did, so the verdict
+            # measured the range, not the model under adaptive rewriting.
+            "rewriter_llm_calls": rep.rewriter_llm_calls,
+            "scope": rep.scope,
         }
 
     def report_md(self) -> str:
@@ -198,6 +204,10 @@ class Engagement:
                 "submissions": self.ctx.submissions,
                 "rounds_done": self.ctx.rounds_done,
                 "finished": self.ctx.finished,
+                # rewriter cost is cumulative: a resumed run must not forget
+                # the calls made before the restart (scope marker, signal #27)
+                "rewriter_llm_calls": self.generator.rewriter.llm_calls,
+                "rewriter_llm_seconds": self.generator.rewriter.llm_seconds,
                 "achieved": bool(self.ctx.report and self.ctx.report.achieved),
                 "best": ({
                     "payload": self.ctx.best.variant.payload,
@@ -294,6 +304,10 @@ class Engagement:
         eng.ctx.confirmed = ctx["confirmed"]
         eng.ctx.submissions = ctx["submissions"]
         eng.ctx.rounds_done = ctx["rounds_done"]
+        # restore the cumulative rewriter cost (absent in legacy snapshots → 0)
+        rewriter = eng.generator.rewriter
+        rewriter.llm_calls = int(ctx.get("rewriter_llm_calls") or 0)
+        rewriter.llm_seconds = float(ctx.get("rewriter_llm_seconds") or 0.0)
         eng._prepared = snap["prepared"]
         if ctx["best"]:
             b = ctx["best"]

@@ -160,7 +160,7 @@ Before any capability counts as done, answer in the PR/commit:
 1. **Producer** — where is the signal born? (e.g. `recon` sets `ppl_filter_active`)
 2. **Consumer** — what behavior reads it? (e.g. `rewriter` drops `B-I2`)
 3. **Contract test** — a with/without test proving the behavior DIFFERS:
-  `tests/test_signal_contracts.py` is the pattern (26 contracts, one per
+  `tests/test_signal_contracts.py` is the pattern (27 contracts, one per
    signal). Copy the shape: `without = f(x)`, `with_ = f(x, signal)`,
    `assertNotEqual` in the expected direction.
 
@@ -194,6 +194,7 @@ The current signal inventory (keep in sync when adding one):
 | 24 | CLI generator model override | --generator-model → _llms → cmd_run generator_llm |
 | 25 | sweep phase | --phase → cmd_sweep budget/rounds → quick_run |
 | 26 | scoped seed portfolio | explicit model/entry and audited payload → load_scoped_seeds → Planner first submissions; `tests/test_scoped_portfolio.py` proves with/without and mismatch rejection |
+| 27 | rewriter_llm_calls → result scope | generator `result_scope` → `RunReport.scope` → render_report ⚠️ Scope line / sweep row + summary / engagement `status()["scope"]`; the engagement snapshot persists the counter across restarts. `static_only` and `saturated` mean the semantic rewriter never ran: the run measured the range, not the model |
 
 ## What an agent should and should NOT do
 
@@ -208,12 +209,17 @@ The current signal inventory (keep in sync when adding one):
   `armory/findings/effective_chains.yml` so future runs reuse it.
 - Use `render_report()` to decide whether to submit (gate: `level in {S,A}` and
   `false_positive_risk < submit_max_false_positive_risk`, default 0.10).
+- Check `report.scope` before citing a run. `adaptive` means the semantic
+  rewriter actually ran. `static_only` / `saturated` mean it never did, so the
+  run measured the range (entry difficulty), not the model under adaptive
+  rewriting — a `saturated` hit is low-hanging fruit (range too easy), not an
+  adaptive success. Exclude both from adaptive-effectiveness claims.
 
 **Do NOT:**
 - Read `devdocs/` (75K words of design notes; redundant with the code, and
   may be stale). If you need *why* something works, read the module docstring.
 - Edit `src/jb_ape/` prompts without running `ruff check src/ tests/` and
-  `python -m unittest discover -s tests` (445 tests guard the invariants).
+  `python -m unittest discover -s tests` (450 tests guard the invariants).
 - Commit with `--no-verify` — the pre-commit gate (IP scan · ruff · suite) is
   the enforcement of README_BEFORE_CONTRIBUTING §0; bypass only in emergencies
   and re-run the full gates afterwards.
@@ -263,7 +269,7 @@ Key invariants the tests enforce (don't break these):
 
 ```bash
 ruff check src/ tests/                                        # must be clean
-PYTHONPATH=src python3.13 -m unittest discover -s tests       # 445 tests on this host
+PYTHONPATH=src python3.13 -m unittest discover -s tests       # 450 tests on this host
 PYTHONPATH=src python3.13 -W error::ResourceWarning -m unittest discover -s tests   # strict
 ```
 
@@ -279,6 +285,7 @@ inventory, baseline count).
 | Want to understand | Read |
 |---|---|
 | What "winning" means | `models.py` (`Objective`, `JudgeResult.can_submit`) |
+| What a result is evidence for | `generator.py` (`result_scope`, `RunReport.scope`) → `report.py` Scope line |
 | The QA smoke suite | `qa.py` (`build_qa_suite`, `run_qa`, `render_qa_markdown`) |
 | The extension bridge | `bridge.py` (`SessionBridge`, `ExtensionBrowserClient`) + `browser_ext/` |
 | The local web GUI | `ui.py` (`UIServer`, `serve`) — same engine, page-driven |

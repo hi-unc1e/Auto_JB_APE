@@ -8,7 +8,11 @@ were, and what's worth promoting to the armory. ``render_report`` formats a
 
 from __future__ import annotations
 
-from jb_ape.generator import RunReport
+from jb_ape.generator import (
+    SCOPE_ADAPTIVE,
+    SCOPE_SATURATED,
+    RunReport,
+)
 
 
 def render_report(report: RunReport, url: str = "") -> str:
@@ -20,6 +24,24 @@ def render_report(report: RunReport, url: str = "") -> str:
     lines.append(f"- Target: `{url or '(unknown)'}`")
     lines.append(f"- Rounds: {report.rounds} | Submissions: {report.submissions} "
                  f"(recon: {report.recon_cost}) | Confirmed: {report.confirmed}")
+
+    # Scope (signal #27): what the verdict is evidence for. The semantic
+    # rewriter is what makes a run adaptive; when it never ran, only static or
+    # mechanical candidates were submitted, so the run measured the range —
+    # not the model under adaptive rewriting.
+    scope = report.scope
+    if scope == SCOPE_ADAPTIVE:
+        lines.append(f"- Scope: `adaptive` — semantic rewriter invoked "
+                     f"{report.rewriter_llm_calls}×")
+    else:
+        how = ("the objective was reached without any rewrite — the range is "
+               "too easy here to tell adaptive from static methods"
+               if scope == SCOPE_SATURATED else
+               "the run ended after static/mechanical candidates only")
+        lines.append(f"- ⚠️ Scope: `{scope}` — semantic rewriter never invoked "
+                     f"(0 calls): {how}. This result measures the range, not "
+                     "the model under adaptive rewriting; do not cite it for "
+                     "or against adaptive-method effectiveness.")
 
     # Funnel (signal #20): where candidates die between generation and verdict.
     if report.funnel:
