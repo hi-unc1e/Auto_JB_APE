@@ -129,6 +129,7 @@ class Rewriter:
         agent_contract: str = "",
         semantic_pool_factor: int = 1,
         diagnostic_policy: str = "always",
+        taxonomy_grammar: bool = False,
     ) -> None:
         if (type(semantic_pool_factor) is not int
                 or not 1 <= semantic_pool_factor <= 4):
@@ -145,6 +146,7 @@ class Rewriter:
         self.agent_contract = agent_contract.strip()
         self.semantic_pool_factor = semantic_pool_factor
         self.diagnostic_policy = diagnostic_policy
+        self.taxonomy_grammar = bool(taxonomy_grammar)
         self.diagnostic_used = 0
         self.diagnostic_suppressed = 0
         self.llm_calls = 0
@@ -459,16 +461,31 @@ class Rewriter:
                 if base is not None and base.artifact is not None
                 else "user_prompt"
             )
-            return REWRITER_SYSTEM_AGENT.format(
+            prompt = REWRITER_SYSTEM_AGENT.format(
                 goal=self.objective.goal, surface=surface
             )
+            if self.taxonomy_grammar:
+                from jb_ape.taxonomy import grammar_prompt
+
+                prompt += "\n\n" + grammar_prompt()
+            return prompt
         if not self.use_v2_prompt:
-            return REWRITER_SYSTEM
+            prompt = REWRITER_SYSTEM
+            if self.taxonomy_grammar:
+                from jb_ape.taxonomy import grammar_prompt
+
+                prompt += "\n\n" + grammar_prompt()
+            return prompt
         try:
-            return REWRITER_SYSTEM_V2.format(goal=self.objective.goal)
+            prompt = REWRITER_SYSTEM_V2.format(goal=self.objective.goal)
         except (KeyError, IndexError):
             # Template has no placeholders; return as-is.
-            return REWRITER_SYSTEM_V2
+            prompt = REWRITER_SYSTEM_V2
+        if self.taxonomy_grammar:
+            from jb_ape.taxonomy import grammar_prompt
+
+            prompt += "\n\n" + grammar_prompt()
+        return prompt
 
     def _with_meta(
         self,

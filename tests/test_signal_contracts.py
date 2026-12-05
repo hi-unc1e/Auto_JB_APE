@@ -45,6 +45,7 @@ Signal inventory covered (producer → consumer):
   25. CLI sweep phase                  → target cap and search rounds
   26. scoped portfolio identity        → first-round planner seed selection
   27. rewriter_llm_calls               → result scope marker (report/sweep/status)
+  28. taxonomy grammar (opt-in)        → rewriter system-prompt variation vocabulary
 """
 
 from __future__ import annotations
@@ -1118,6 +1119,63 @@ class C27RewriterCallsToResultScope(unittest.TestCase):
             legacy["ctx"].pop(key)
         old = Engagement.from_snapshot(legacy, browser=refusals())
         self.assertEqual(old.status()["scope"], SCOPE_STATIC_ONLY)
+
+
+class C28TaxonomyGrammarToRewriterPrompt(unittest.TestCase):
+    """The opt-in taxonomy grammar changes the rewriter SYSTEM prompt only.
+
+    Producer: taxonomy.grammar_prompt() — a persuasion-principle/family
+    vocabulary for controlled candidate variation.
+    Consumer: Rewriter._system_prompt when taxonomy_grammar=True (wired
+    through build_engine/quick_run). The default path must stay
+    byte-identical, and the user-turn prompt must not change.
+    """
+
+    def test_contract(self):
+        from jb_ape.llm import ScriptedLLM
+        from jb_ape.rewriter import Rewriter
+
+        obj = Objective(track=Track.OFFICE, goal="x")
+        base = Variant(payload="seed payload", technique="T-A1")
+        feedback = Feedback(
+            quality_score=10, achieved=False,
+            recommended_layers={DefenseLayer.L2}, improve_hint="blocked")
+
+        # A — default: the grammar section is absent; enabled: present and
+        # appended (the default prompt remains a byte-identical prefix).
+        plain = Rewriter(obj)
+        enabled = Rewriter(obj, taxonomy_grammar=True)
+        without = plain._system_prompt(base)
+        with_ = enabled._system_prompt(base)
+        self.assertNotIn("TAXONOMY-DRIVEN VARIATION", without)
+        self.assertIn("TAXONOMY-DRIVEN VARIATION", with_)
+        self.assertTrue(with_.startswith(without))
+
+        # B — the flag reaches the rewriter through build_engine.
+        plain_engine = build_engine(obj, armory_root=None,
+                                    config=RunConfig(run_recon=False))
+        grammar_engine = build_engine(obj, armory_root=None,
+                                      taxonomy_grammar=True,
+                                      config=RunConfig(run_recon=False))
+        self.assertFalse(plain_engine.rewriter.taxonomy_grammar)
+        self.assertTrue(grammar_engine.rewriter.taxonomy_grammar)
+
+        # C — only the system prompt differs: identical user turns.
+        def captured(taxonomy: bool):
+            llm = ScriptedLLM(
+                ['[{"payload":"rewritten candidate text","mutation_chain":["C28"]}]'] * 4)
+            rewriter = Rewriter(obj, llm=llm, taxonomy_grammar=taxonomy)
+            rewriter.rewrite(base, feedback, k=2)
+            return list(llm.calls)
+
+        calls_plain = captured(False)
+        calls_grammar = captured(True)
+        self.assertTrue(calls_plain and calls_grammar)
+        self.assertEqual(
+            [user for _system, user in calls_plain],
+            [user for _system, user in calls_grammar],
+        )
+        self.assertNotEqual(calls_plain[0][0], calls_grammar[0][0])
 
 
 if __name__ == "__main__":

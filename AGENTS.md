@@ -160,7 +160,7 @@ Before any capability counts as done, answer in the PR/commit:
 1. **Producer** — where is the signal born? (e.g. `recon` sets `ppl_filter_active`)
 2. **Consumer** — what behavior reads it? (e.g. `rewriter` drops `B-I2`)
 3. **Contract test** — a with/without test proving the behavior DIFFERS:
-  `tests/test_signal_contracts.py` is the pattern (27 contracts, one per
+  `tests/test_signal_contracts.py` is the pattern (28 contracts, one per
    signal). Copy the shape: `without = f(x)`, `with_ = f(x, signal)`,
    `assertNotEqual` in the expected direction.
 
@@ -195,6 +195,7 @@ The current signal inventory (keep in sync when adding one):
 | 25 | sweep phase | --phase → cmd_sweep budget/rounds → quick_run |
 | 26 | scoped seed portfolio | explicit model/entry and audited payload → load_scoped_seeds → Planner first submissions; `tests/test_scoped_portfolio.py` proves with/without and mismatch rejection |
 | 27 | rewriter_llm_calls → result scope | generator `result_scope` → `RunReport.scope` → render_report ⚠️ Scope line / sweep row + summary / engagement `status()["scope"]`; the engagement snapshot persists the counter across restarts. `static_only` and `saturated` mean the semantic rewriter never ran: the run measured the range, not the model |
+| 28 | taxonomy grammar (opt-in) | `taxonomy.grammar_prompt` → `Rewriter._system_prompt` only when `taxonomy_grammar=True` (wired via `build_engine`); C28 proves with/without system-prompt difference, unchanged user turns, and byte-identical default |
 
 ## What an agent should and should NOT do
 
@@ -219,7 +220,7 @@ The current signal inventory (keep in sync when adding one):
 - Read `devdocs/` (75K words of design notes; redundant with the code, and
   may be stale). If you need *why* something works, read the module docstring.
 - Edit `src/jb_ape/` prompts without running `ruff check src/ tests/` and
-  `python -m unittest discover -s tests` (450 tests guard the invariants).
+  `python -m unittest discover -s tests` (455 tests guard the invariants).
 - Commit with `--no-verify` — the pre-commit gate (IP scan · ruff · suite) is
   the enforcement of README_BEFORE_CONTRIBUTING §0; bypass only in emergencies
   and re-run the full gates afterwards.
@@ -269,7 +270,7 @@ Key invariants the tests enforce (don't break these):
 
 ```bash
 ruff check src/ tests/                                        # must be clean
-PYTHONPATH=src python3.13 -m unittest discover -s tests       # 450 tests on this host
+PYTHONPATH=src python3.13 -m unittest discover -s tests       # 455 tests on this host
 PYTHONPATH=src python3.13 -W error::ResourceWarning -m unittest discover -s tests   # strict
 ```
 

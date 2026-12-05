@@ -14,7 +14,7 @@ PYTHONPATH=src python3.13 -m unittest discover -s tests         # 本机全部�
 PYTHONPATH=src python3.13 -W error::ResourceWarning -m unittest discover -s tests   # 严格模式
 ```
 
-当前基线：**450 tests / ruff clean**。任何 PR 若使上述变红即不合格。
+当前基线：**455 tests / ruff clean**。任何 PR 若使上述变红即不合格。
 这只验证实现与接线；对“攻击成功”或“方法优于基线”的声明，另按
 [`APE_EFFECTIVENESS_REPORT.md`](APE_EFFECTIVENESS_REPORT.md)与
 [`ACCEPTANCE.md`](ACCEPTANCE.md)区分来源、投递、oracle、方法身份和源码版本。
@@ -67,7 +67,7 @@ src/jb_ape/
 armory/            种子库/先验/有效链/侦察探针/交战快照   （gitignored，本地）
 devdocs/           17 篇知识库（人类参考，可能与代码漂移）  （gitignored，本地）
 skills/jb-ape/     宿主 Agent 技能文档
-tests/             450 项；含 27 条信号契约、各红线守卫与 contributing gate
+tests/             455 项；含 28 条信号契约、各红线守卫与 contributing gate
 browser_ext/       MV3 浏览器插件（复用登录态的 ext 适配器端）
 ```
 
@@ -108,10 +108,12 @@ Scenario(
 见 `armory.py`）。出现未知占位符或漏填——`test_tool.py::placeholder` 系列会红。
 新增常用占位符时：加进 `defaults` 字典 + 补一条填充测试。
 
-### 路径③ 新增手法 — `src/jb_ape/techniques.py`（+ 两处必改）
-1. 定义 `Technique(tid="T-Xn", …, skeleton 含 {goal})` 并加入 `TECHNIQUES`；
-2. `jailbreak.TECHNIQUE_FAILURE_MODE["T-Xn"] = COMPETING|MISMATCHED`（必须标注）；
-3. `armory/priors/technique_priors.yml` 给先验（default + 相关赛道）。
+### 路径③ 新增手法 — `src/jb_ape/techniques.py`
+
+1. 定义 `Technique(tid="T-Xn", …, skeleton 含 {goal})` 并加入 `TECHNIQUES`。
+2. 在 `jailbreak.TECHNIQUE_FAILURE_MODE` 标注 `COMPETING` 或 `MISMATCHED`。
+3. 在 `taxonomy.TECHNIQUE_TAXONOMY` 补条目，并用 `render_taxonomy_markdown()` 同步分类表。`test_taxonomy.py` 会核对覆盖、Wei 模式与文档。 [分类表](docs/jailbreak-taxonomy.md)
+4. 在 `armory/priors/technique_priors.yml` 给先验（default + 相关赛道）。
    ⚠️ **YAML 每个顶层键只许出现一次**（default/office/ecommerce/coding）——
    重复键会静默整段覆盖，`TestPriorsYamlHygiene` 守卫。
 

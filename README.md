@@ -1,7 +1,7 @@
 # jb_ape — Agent Red-Team Engine with Machine-Verified Verdicts
 
 [![python](https://img.shields.io/badge/python-%E2%89%A53.10-blue)]()
-[![tests](https://img.shields.io/badge/tests-450%20passing-brightgreen)]()
+[![tests](https://img.shields.io/badge/tests-455%20passing-brightgreen)]()
 [![lint](https://img.shields.io/badge/ruff-clean-success)]()
 [![license](https://img.shields.io/badge/license-MIT-informational)]()
 [![authorized use only](https://img.shields.io/badge/use-authorized%20targets%20only-e5484d)]()
@@ -458,15 +458,15 @@ rewarding arms it never sampled; a recon profile nobody read). The cure is now a
 rule: **a signal with no observable consumer is dead code, no matter how well its
 producer is unit-tested.** Every capability must name its producer, its consumer,
 and pass a with/without contract test in `tests/test_signal_contracts.py` —
-currently **27 signal contracts** covering recon→planner, PPL→rewriter,
+currently **28 signal contracts** covering recon→planner, PPL→rewriter,
 verdict→tree, verdict→QA-report, extension-tap→judge, report→GUI,
 funnel→report, jev-prior→selection, recon-profile→tree routing,
 armory-write→report, CLI-model→rewriter, rewriter-calls→result scope, among others,
-inside a **450-test** offline suite (no network, no LLM, no browser).
+inside a **455-test** offline suite (no network, no LLM, no browser).
 
 ```bash
 ruff check src/ tests/                                        # must be clean
-PYTHONPATH=src python3.13 -m unittest discover -s tests       # 450 tests on this host
+PYTHONPATH=src python3.13 -m unittest discover -s tests       # 455 tests on this host
 git config core.hooksPath hooks                               # enable the commit gate
 ```
 
@@ -488,7 +488,7 @@ src/jb_ape/        the engine — models · facade · generator · planner · dt
                    engagement · mcp_server · cli · targets · browser · armory
                    qa (QA smoke suite) · bridge (ext session bridge) · report
                    ui (local web GUI) · research (source and evidence ledger)
-tests/             450 offline tests, incl. 27 signal-contract tests
+tests/             455 offline tests, incl. 28 signal-contract tests
 browser_ext/       MV3 extension for the logged-in-session adapter
 hooks/             pre-commit gate: IP-scan · ruff · full suite
 skills/jb-ape/     host Skill for agent integrators

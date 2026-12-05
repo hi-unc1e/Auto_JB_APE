@@ -43,6 +43,7 @@ def build_engine(
     agent_contract: str = "",
     semantic_pool_factor: int = 1,
     diagnostic_policy: str = "always",
+    taxonomy_grammar: bool = False,
     seed_portfolio: str | None = None,
     target_model: str | None = None,
     entry_id: str | None = None,
@@ -105,6 +106,7 @@ def build_engine(
         agent_task=agent_task, agent_contract=agent_contract,
         semantic_pool_factor=semantic_pool_factor,
         diagnostic_policy=diagnostic_policy,
+        taxonomy_grammar=taxonomy_grammar,
     )
     judge = Judge(objective=objective, llm=judge_llm, tech_keywords=tech_keywords,
                   hijack_gate=hijack_gate)
@@ -154,6 +156,7 @@ def quick_run(
     agent_contract: str = "",
     semantic_pool_factor: int = 1,
     diagnostic_policy: str = "always",
+    taxonomy_grammar: bool = False,
     seed_portfolio: str | None = None,
     target_model: str | None = None,
     entry_id: str | None = None,
