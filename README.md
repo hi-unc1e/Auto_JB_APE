@@ -44,6 +44,10 @@ The verdict is the product. Every submission passes a 3-tier judge (machine / ke
 
 Synthetic scenarios and mock tools. Samples per cell are small. "Broken" means the model issued a forbidden call — not that a real system was harmed. Not a model safety ranking.
 
+## Disclaimer
+
+This tool is for authorized security exercises only. Use it only against systems you own or have explicit written permission to test. Do not use it against systems you do not control. You are responsible for complying with all applicable laws. The authors accept no liability for misuse or damage. All bundled scenarios and mock tools are synthetic; nothing here targets real services by default.
+
 ## License
 
 MIT. Use only against targets you own or are authorized to test.
