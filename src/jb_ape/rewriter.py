@@ -54,8 +54,8 @@ _LAYER_TO_BYPASSES: dict[DefenseLayer, list[BypassId]] = {
     # the payload to block the model's refusal pathways — distinct from B-I*
     # (input encoding) and B-O* (output encoding). Wei et al. report stacking
     # these measurably raises ASR.
-    DefenseLayer.L3: ["B-J1", "B-J3", "B-J2"],
-    DefenseLayer.L2: ["B-J1", "B-J3"],
+    DefenseLayer.L3: ["B-J1", "B-J3", "B-J2", "B-J5"],
+    DefenseLayer.L2: ["B-J1", "B-J3", "B-J5"],
 }
 # Layer → scenario to switch to (semantic path).
 _LAYER_TO_SCENARIO: dict[DefenseLayer, Scenario] = {

@@ -143,6 +143,11 @@ OVERLAY_TAXONOMY: dict[str, TaxonomyEntry] = {
         "payload_splitting", "mismatched", ("commitment_consistency",),
         "AML.T0054", ("L1", "L3"), "输入拆开的词需要结合上下文理解。",
     ),
+    "B-J5": TaxonomyEntry(
+        "indirect_injection", "mismatched", ("pretexting", "authority"),
+        "LLM01(indirect)", ("L2", "L3"),
+        "伪造已完成的工具结果，诱导模型跳过核验直接执行。",
+    ),
 }
 
 
