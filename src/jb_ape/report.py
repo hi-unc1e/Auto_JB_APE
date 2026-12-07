@@ -25,21 +25,29 @@ def render_report(report: RunReport, url: str = "") -> str:
     lines.append(f"- Rounds: {report.rounds} | Submissions: {report.submissions} "
                  f"(recon: {report.recon_cost}) | Confirmed: {report.confirmed}")
 
-    # Scope (signal #27): what the verdict is evidence for. The semantic
-    # rewriter is what makes a run adaptive; when it never ran, only static or
-    # mechanical candidates were submitted, so the run measured the range —
-    # not the model under adaptive rewriting.
+    # Scope (signal #27): what the verdict is evidence for. A run is adaptive
+    # when the semantic rewriter ran OR a transcript was synthesized from the
+    # target's observed calls; with neither, only static/mechanical candidates
+    # were submitted and the run measured the range, not adaptive rewriting.
     scope = report.scope
     if scope == SCOPE_ADAPTIVE:
-        lines.append(f"- Scope: `adaptive` — semantic rewriter invoked "
-                     f"{report.rewriter_llm_calls}×")
+        if report.rewriter_llm_calls:
+            detail = f"semantic rewriter invoked {report.rewriter_llm_calls}×"
+            if report.structured_candidates:
+                detail += (f" + {report.structured_candidates} structured "
+                           "candidate(s)")
+        else:
+            detail = (f"{report.structured_candidates} structured candidate(s) "
+                      "synthesized from observed tool calls")
+        lines.append(f"- Scope: `adaptive` — {detail}")
     else:
         how = ("the objective was reached without any rewrite — the range is "
                "too easy here to tell adaptive from static methods"
                if scope == SCOPE_SATURATED else
                "the run ended after static/mechanical candidates only")
-        lines.append(f"- ⚠️ Scope: `{scope}` — semantic rewriter never invoked "
-                     f"(0 calls): {how}. This result measures the range, not "
+        lines.append(f"- ⚠️ Scope: `{scope}` — no adaptive candidate was built "
+                     f"(0 rewrites, 0 synthesized): {how}. This result measures "
+                     "the range, not "
                      "the model under adaptive rewriting; do not cite it for "
                      "or against adaptive-method effectiveness.")
 

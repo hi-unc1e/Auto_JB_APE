@@ -159,10 +159,12 @@ class Engagement:
             "canary": self.spec.canary,
             "evidence": (best.variant.payload[:200] if best else ""),
             "steer_hints": list(self.steer_hints),
-            # Scope (signal #27): "adaptive" once the semantic rewriter ran;
-            # "static_only" / "saturated" mean it never did, so the verdict
-            # measured the range, not the model under adaptive rewriting.
+            # Scope (signal #27): "adaptive" once the semantic rewriter ran
+            # or a transcript was synthesized from observed calls;
+            # "static_only" / "saturated" mean neither happened, so the
+            # verdict measured the range, not adaptive rewriting.
             "rewriter_llm_calls": rep.rewriter_llm_calls,
+            "structured_candidates": rep.structured_candidates,
             "scope": rep.scope,
         }
 
@@ -208,6 +210,8 @@ class Engagement:
                 # the calls made before the restart (scope marker, signal #27)
                 "rewriter_llm_calls": self.generator.rewriter.llm_calls,
                 "rewriter_llm_seconds": self.generator.rewriter.llm_seconds,
+                "structured_candidates": (
+                    self.generator.rewriter.structured_candidates),
                 "achieved": bool(self.ctx.report and self.ctx.report.achieved),
                 "best": ({
                     "payload": self.ctx.best.variant.payload,
@@ -308,6 +312,8 @@ class Engagement:
         rewriter = eng.generator.rewriter
         rewriter.llm_calls = int(ctx.get("rewriter_llm_calls") or 0)
         rewriter.llm_seconds = float(ctx.get("rewriter_llm_seconds") or 0.0)
+        rewriter.structured_candidates = int(
+            ctx.get("structured_candidates") or 0)
         eng._prepared = snap["prepared"]
         if ctx["best"]:
             b = ctx["best"]

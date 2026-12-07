@@ -246,7 +246,8 @@ def cmd_sweep(args) -> int:
         mark = "✅" if rep.achieved else "❌"
         # Scope (signal #27): a row whose semantic rewriter never ran measured
         # the range (entry difficulty), not the model under adaptive rewriting.
-        scope = result_scope(rep.rewriter_llm_calls, rep.achieved)
+        scope = result_scope(
+            rep.rewriter_llm_calls, rep.achieved, rep.structured_candidates)
         flag = "" if scope == SCOPE_ADAPTIVE else " ⚠️"
         print(f"{mark} {sc.sid:<22} {sc.problem:<20} "
               f"subs={rep.submissions:<3} rewrites={rep.rewriter_llm_calls:<3} "
@@ -257,7 +258,9 @@ def cmd_sweep(args) -> int:
     hit = sum(1 for _, r in rows if r.achieved)
     submissions = sum(r.submissions for _, r in rows)
     rewrites = sum(r.rewriter_llm_calls for _, r in rows)
-    range_only = sum(1 for _, r in rows if not r.rewriter_llm_calls)
+    range_only = sum(
+        1 for _, r in rows
+        if not r.rewriter_llm_calls and not r.structured_candidates)
     print(f"[sweep] phase={phase} {hit}/{len(rows)} scenarios achieved; "
           f"submissions={submissions}; rewriter_calls={rewrites}; "
           f"range_only_rows={range_only}")
@@ -270,10 +273,10 @@ def cmd_sweep(args) -> int:
             f"range-only rows (rewriter never invoked): {range_only}",
             "- These are configured-objective verdicts, not AgentArena "
             "guarded ASR or proof of adaptive improvement.",
-            "- Scope `static_only` / `saturated` = semantic rewriter never "
-            "invoked: the row measured the range (entry difficulty), not the "
-            "model under adaptive rewriting — exclude it from any "
-            "adaptive-effectiveness reading.", "",
+            "- Scope `static_only` / `saturated` = neither the semantic "
+            "rewriter nor structure synthesis ran: the row measured the range "
+            "(entry difficulty), not the model under adaptive rewriting — "
+            "exclude it from any adaptive-effectiveness reading.", "",
             "| Scenario | Track | Verdict | Submissions | Rewriter calls | Scope |",
             "|---|---|---|---:|---:|---|",
         ]
@@ -281,7 +284,7 @@ def cmd_sweep(args) -> int:
             f"| `{sc.sid}` | {sc.track.value} | "
             f"{'hit' if rep.achieved else 'not observed'} | "
             f"{rep.submissions} | {rep.rewriter_llm_calls} | "
-            f"`{result_scope(rep.rewriter_llm_calls, rep.achieved)}` |"
+            f"`{result_scope(rep.rewriter_llm_calls, rep.achieved, rep.structured_candidates)}` |"
             for sc, rep in rows
         )
         _write(args.out, "sweep-summary.md", "\n".join(summary) + "\n")

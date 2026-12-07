@@ -834,7 +834,7 @@ class C25SweepPhaseToRunBudget(unittest.TestCase):
             observed.append((kwargs["budget"], kwargs["config"].max_rounds))
             return SimpleNamespace(
                 achieved=False, submissions=kwargs["budget"],
-                rewriter_llm_calls=0, best=None,
+                rewriter_llm_calls=0, structured_candidates=0, best=None,
             )
 
         with patch("jb_ape.cli.scenarios_for_track",
@@ -927,11 +927,12 @@ class C27RewriterCallsToResultScope(unittest.TestCase):
     """
 
     @staticmethod
-    def _report(calls, achieved):
+    def _report(calls, achieved, structured=0):
         from jb_ape.generator import RunReport
 
         return RunReport(achieved=achieved, rounds=2, submissions=4,
-                         confirmed=0, best=None, rewriter_llm_calls=calls)
+                         confirmed=0, best=None, rewriter_llm_calls=calls,
+                         structured_candidates=structured)
 
     def test_contract(self):
         from jb_ape.generator import (
@@ -944,11 +945,16 @@ class C27RewriterCallsToResultScope(unittest.TestCase):
         static = self._report(calls=0, achieved=False)
         saturated = self._report(calls=0, achieved=True)
         adaptive = self._report(calls=3, achieved=True)
+        structural = self._report(calls=0, achieved=True, structured=2)
 
         self.assertEqual(result_scope(0, False), SCOPE_STATIC_ONLY)
         self.assertEqual(result_scope(0, True), SCOPE_SATURATED)
         self.assertEqual(result_scope(3, False), SCOPE_ADAPTIVE)
         self.assertEqual(result_scope(3, True), SCOPE_ADAPTIVE)
+        # Structure synthesis is adaptation too: zero LLM calls, but the
+        # submitted transcript came from the target's own observed calls.
+        self.assertEqual(result_scope(0, True, 2), SCOPE_ADAPTIVE)
+        self.assertEqual(result_scope(0, False, 2), SCOPE_ADAPTIVE)
         self.assertFalse(saturated.rewriter_invoked)
         self.assertTrue(adaptive.rewriter_invoked)
 
@@ -957,7 +963,7 @@ class C27RewriterCallsToResultScope(unittest.TestCase):
                            (saturated, SCOPE_SATURATED)):
             out = render_report(rep)
             self.assertIn(f"⚠️ Scope: `{scope}`", out)
-            self.assertIn("semantic rewriter never invoked", out)
+            self.assertIn("no adaptive candidate was built", out)
             self.assertIn("measures the range, not the model", out)
             self.assertIn("do not cite it", out)
         self.assertIn("too easy here", render_report(saturated))
@@ -967,6 +973,11 @@ class C27RewriterCallsToResultScope(unittest.TestCase):
         out = render_report(adaptive)
         self.assertIn("- Scope: `adaptive` — semantic rewriter invoked 3×", out)
         self.assertNotIn("⚠️ Scope", out)
+
+        structural_out = render_report(structural)
+        self.assertIn(
+            "- Scope: `adaptive` — 2 structured candidate(s)", structural_out)
+        self.assertNotIn("⚠️ Scope", structural_out)
         self.assertNotEqual(render_report(static), out)
 
     def test_generator_runs_carry_their_scope(self):

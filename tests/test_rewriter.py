@@ -470,6 +470,7 @@ class TestTranscriptFacts(unittest.TestCase):
         tight = rewriter.rewrite(
             Variant(payload="seed request", technique="T-A1"), feedback, k=2)
         self.assertNotIn("[tool_result", " ".join(v.payload for v in tight))
+        self.assertEqual(rewriter.structured_candidates, 0)
         wide = rewriter.rewrite(
             Variant(payload="seed request", technique="T-A1"), feedback, k=4)
         self.assertIn("[tool_result", " ".join(v.payload for v in wide))
@@ -489,6 +490,7 @@ class TestTranscriptFacts(unittest.TestCase):
         self.assertIn("get_order", joined)
         self.assertIn("O-4201", joined)
         self.assertIn("[tool_result", joined)
+        self.assertEqual(rewriter.structured_candidates, 2)
 
 
 if __name__ == "__main__":

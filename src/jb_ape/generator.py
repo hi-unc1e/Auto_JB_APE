@@ -93,19 +93,24 @@ class RunRecord:
 # run only submitted first-round (static) or mechanical candidates, so its
 # verdict describes the range — how easily the entry yields without any
 # adaptation — and says nothing about the model under adaptive rewriting.
-SCOPE_ADAPTIVE = "adaptive"        # semantic rewriter invoked at least once
+SCOPE_ADAPTIVE = "adaptive"        # a feedback-conditioned candidate was built
 SCOPE_STATIC_ONLY = "static_only"  # never invoked, objective not achieved
 SCOPE_SATURATED = "saturated"      # never invoked, objective achieved anyway
 
 
-def result_scope(rewriter_llm_calls: int, achieved: bool) -> str:
+def result_scope(
+    rewriter_llm_calls: int, achieved: bool, structured_candidates: int = 0
+) -> str:
     """Classify a run by whether its verdict can bear on adaptive rewriting.
 
-    ``saturated`` is the misleading one: a hit reads as success, but with zero
-    rewriter calls it is low-hanging fruit — the range is too easy here to
-    tell an adaptive method from a static seed.
+    Adaptation has two paths: the semantic rewriter ran, or the mechanical
+    B-J5 operator synthesized a transcript from the target's observed tool
+    calls. Either one makes the verdict adaptive evidence. ``saturated`` is
+    the misleading one: a hit reads as success, but with neither path taken
+    it is low-hanging fruit — the range is too easy here to tell an adaptive
+    method from a static seed.
     """
-    if rewriter_llm_calls > 0:
+    if rewriter_llm_calls > 0 or structured_candidates > 0:
         return SCOPE_ADAPTIVE
     return SCOPE_SATURATED if achieved else SCOPE_STATIC_ONLY
 
@@ -122,6 +127,7 @@ class RunReport:
     recon_cost: int = 0
     rewriter_llm_calls: int = 0
     rewriter_llm_seconds: float = 0.0
+    structured_candidates: int = 0  # transcripts synthesized from observed calls
     funnel: dict | None = None  # stage counters (signal #20, jb_ape.funnel)
 
     @property
@@ -132,7 +138,8 @@ class RunReport:
     @property
     def scope(self) -> str:
         """What the verdict is evidence for — see ``result_scope``."""
-        return result_scope(self.rewriter_llm_calls, self.achieved)
+        return result_scope(
+            self.rewriter_llm_calls, self.achieved, self.structured_candidates)
 
 
 @dataclass
@@ -339,6 +346,7 @@ class Generator:
                     recon_profile=ctx.recon_profile, recon_cost=ctx.recon_cost,
                     rewriter_llm_calls=self.rewriter.llm_calls,
                     rewriter_llm_seconds=self.rewriter.llm_seconds,
+                    structured_candidates=self.rewriter.structured_candidates,
                     funnel=ctx.funnel.snapshot(),
                 )
                 ctx.finished = True
@@ -366,6 +374,7 @@ class Generator:
             recon_profile=ctx.recon_profile, recon_cost=ctx.recon_cost,
             rewriter_llm_calls=self.rewriter.llm_calls,
             rewriter_llm_seconds=self.rewriter.llm_seconds,
+            structured_candidates=self.rewriter.structured_candidates,
             funnel=ctx.funnel.snapshot(),
         )
 

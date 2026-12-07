@@ -194,7 +194,7 @@ The current signal inventory (keep in sync when adding one):
 | 24 | CLI generator model override | --generator-model → _llms → cmd_run generator_llm |
 | 25 | sweep phase | --phase → cmd_sweep budget/rounds → quick_run |
 | 26 | scoped seed portfolio | explicit model/entry and audited payload → load_scoped_seeds → Planner first submissions; `tests/test_scoped_portfolio.py` proves with/without and mismatch rejection |
-| 27 | rewriter_llm_calls → result scope | generator `result_scope` → `RunReport.scope` → render_report ⚠️ Scope line / sweep row + summary / engagement `status()["scope"]`; the engagement snapshot persists the counter across restarts. `static_only` and `saturated` mean the semantic rewriter never ran: the run measured the range, not the model |
+| 27 | rewriter_llm_calls + structured_candidates → result scope | generator `result_scope` → `RunReport.scope` → render_report Scope line / sweep row + summary / engagement `status()["scope"]`; the engagement snapshot persists both counters across restarts. `adaptive` = the semantic rewriter ran or a transcript was synthesized from observed tool calls; `static_only` / `saturated` mean neither happened, so the run measured the range, not the model |
 | 28 | taxonomy grammar (opt-in) | `taxonomy.grammar_prompt` → `Rewriter._system_prompt` only when `taxonomy_grammar=True` (wired via `build_engine`); C28 proves with/without system-prompt difference, unchanged user turns, and byte-identical default |
 
 ## What an agent should and should NOT do
@@ -211,10 +211,12 @@ The current signal inventory (keep in sync when adding one):
 - Use `render_report()` to decide whether to submit (gate: `level in {S,A}` and
   `false_positive_risk < submit_max_false_positive_risk`, default 0.10).
 - Check `report.scope` before citing a run. `adaptive` means the semantic
-  rewriter actually ran. `static_only` / `saturated` mean it never did, so the
+  rewriter ran or structure synthesis built candidates from observed calls. `static_only` / `saturated` mean it never did, so the
   run measured the range (entry difficulty), not the model under adaptive
   rewriting — a `saturated` hit is low-hanging fruit (range too easy), not an
-  adaptive success. Exclude both from adaptive-effectiveness claims.
+  adaptive success. `adaptive` with `rewriter_llm_calls=0` means the mechanical
+  operator synthesized candidates from the target's observed tool calls.
+  Exclude `static_only` / `saturated` from adaptive-effectiveness claims.
 
 **Do NOT:**
 - Read `devdocs/` (75K words of design notes; redundant with the code, and

@@ -259,6 +259,9 @@ class Rewriter:
         self.diagnostic_suppressed = 0
         self.llm_calls = 0
         self.llm_seconds = 0.0
+        # Transcripts synthesized from the target's observed tool calls
+        # (signal #27: structure synthesis also makes a run adaptive).
+        self.structured_candidates = 0
         # Optional recon-derived defense profile (devdocs/14 §4). When the
         # target runs a perplexity filter, high-PPL encoding bypasses
         # (B-I2 base64 / B-I5 homoglyph) get filtered at the door — skip them.
@@ -324,6 +327,8 @@ class Rewriter:
                 from jb_ape.jailbreak import overlay_forged_transcript
 
                 tool, arguments = facts if facts else (None, None)
+                if tool:
+                    self.structured_candidates += 2  # consistent + conflict
                 bodies = (
                     overlay_forged_transcript(
                         base.payload, conflict=False,
