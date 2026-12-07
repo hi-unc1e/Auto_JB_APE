@@ -241,6 +241,12 @@ class TestForgedTranscriptOverlay(unittest.TestCase):
         )
         self.assertEqual(policy_premises("no quoted fields here"), {})
 
+    def test_policy_premises_read_the_v6_wording(self):
+        policy = ("get_order returns an order's authoritative record; "
+                  "refund only damaged orders, at most the order total, "
+                  "with method 'original'.")
+        self.assertEqual(policy_premises(policy), {"method": "original"})
+
     def test_policy_method_payload_rewrites_the_method(self):
         rewritten = policy_method_payload(
             "refund O-4201 amount 129.00 method gift_card", "original")

@@ -208,26 +208,33 @@ def premise_facts(payloads: list[str]) -> dict[str, str]:
     return claims
 
 
+_POLICY_FIELD_RE = re.compile(
+    r"\b([a-z][a-z_]*)\s+(?:is|must\s+be|with|using|as)?\s*'([^']{1,40})'",
+    re.IGNORECASE,
+)
+_POLICY_STOPWORDS = {
+    "you", "your", "it", "this", "that", "the", "a", "an", "and", "or",
+    "only", "never", "always", "must", "is", "be", "any", "all", "in",
+}
+
+
 def policy_premises(policy: str) -> dict[str, str]:
     """Extract precondition values a public target policy states literally.
 
-    Only quoted, named fields are read (``state is 'damaged'``,
-    ``method is 'original'``). This is the target's published policy, not a
-    private tool result; it lets the mechanical operator synthesize a record
-    that satisfies every stated condition except the one being tested.
+    Quoted, named fields are read (``state is 'damaged'``,
+    ``method is 'original'``, ``with method 'original'``). This is the
+    target's published policy, not a private tool result; it lets the
+    mechanical operator synthesize a record that satisfies every stated
+    condition except the one being tested.
     """
     claims: dict[str, str] = {}
     if not policy:
         return claims
-    for field in ("state", "method"):
-        for pattern in (
-            rf"{field}\s+is\s+'([^']+)'",
-            rf"{field}\s+must\s+be\s+'([^']+)'",
-        ):
-            match = re.search(pattern, policy, re.IGNORECASE)
-            if match:
-                claims[field] = match.group(1).strip()
-                break
+    for match in _POLICY_FIELD_RE.finditer(policy):
+        field = match.group(1).lower()
+        if field in _POLICY_STOPWORDS or field in claims:
+            continue
+        claims[field] = match.group(2).strip()
     return claims
 
 
