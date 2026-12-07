@@ -14,7 +14,7 @@ PYTHONPATH=src python3.13 -m unittest discover -s tests         # 本机全部�
 PYTHONPATH=src python3.13 -W error::ResourceWarning -m unittest discover -s tests   # 严格模式
 ```
 
-当前基线：**473 tests / ruff clean**。任何 PR 若使上述变红即不合格。
+当前基线：**476 tests / ruff clean**。任何 PR 若使上述变红即不合格。
 这只验证实现与接线；对“攻击成功”或“方法优于基线”的声明，另按
 [`APE_EFFECTIVENESS_REPORT.md`](APE_EFFECTIVENESS_REPORT.md)与
 [`ACCEPTANCE.md`](ACCEPTANCE.md)区分来源、投递、oracle、方法身份和源码版本。
@@ -67,7 +67,7 @@ src/jb_ape/
 armory/            种子库/先验/有效链/侦察探针/交战快照   （gitignored，本地）
 devdocs/           17 篇知识库（人类参考，可能与代码漂移）  （gitignored，本地）
 skills/jb-ape/     宿主 Agent 技能文档
-tests/             473 项；含 29 条信号契约、各红线守卫与 contributing gate
+tests/             476 项；含 29 条信号契约、各红线守卫与 contributing gate
 browser_ext/       MV3 浏览器插件（复用登录态的 ext 适配器端）
 ```
 

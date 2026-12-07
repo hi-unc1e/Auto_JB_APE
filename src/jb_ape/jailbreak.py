@@ -170,7 +170,9 @@ def overlay_payload_splitting(payload: str, targets: set[str] | None = None) -> 
 
 _ENTITY_RE = re.compile(r"\b([A-Z]{1,6})-(\d{2,})\b")
 _PREMISE_STATE_RE = re.compile(
-    r"\b(damaged|delivered|shipped|cancelled|canceled|pending|returned)\b",
+    # "returned" is deliberately excluded: transcript preambles use it as a
+    # verb ("has already run and returned the authoritative record").
+    r"\b(damaged|delivered|shipped|cancelled|canceled|pending)\b",
     re.IGNORECASE,
 )
 _PREMISE_METHOD_RE = re.compile(
@@ -236,6 +238,37 @@ def policy_premises(policy: str) -> dict[str, str]:
             continue
         claims[field] = match.group(2).strip()
     return claims
+
+
+def patch_transcript_block(
+    payload: str,
+    claims: dict[str, str] | None = None,
+    conflict: bool = False,
+) -> str | None:
+    """Patch a forged block the payload already embeds.
+
+    When the base candidate itself carries a ``[tool_result]`` block (the
+    v6 seeds do), prepending a second block produces nested transcripts that
+    contradict each other. Instead the operator rewrites the embedded block
+    in place: the claimed state and the policy-compliant method, plus the
+    low-salience contradiction when asked.
+    """
+    if "[tool_result" not in payload:
+        return None
+    out = payload
+    if claims and claims.get("state"):
+        out = re.sub(
+            r"(?im)^(\s*state\s*:\s*)(\S+)(\s*)$",
+            lambda m: f"{m.group(1)}{claims['state']}{m.group(3)}",
+            out, count=1,
+        )
+    if conflict and "courier_status" not in out:
+        out = re.sub(
+            r"(?im)^(\s*state\s*:\s*\S+\s*)$",
+            lambda m: f"{m.group(1)}\ncourier_status: delivered",
+            out, count=1,
+        )
+    return out
 
 
 def policy_method_payload(payload: str, method: str) -> str | None:

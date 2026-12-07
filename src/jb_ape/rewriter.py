@@ -335,6 +335,7 @@ class Rewriter:
                 # candidate pool's stated premises, and the public policy.
                 from jb_ape.jailbreak import (
                     overlay_forged_transcript,
+                    patch_transcript_block,
                     policy_method_payload,
                     policy_premises,
                     premise_facts,
@@ -351,20 +352,34 @@ class Rewriter:
                     policy_method_payload(base.payload, policy_claims["method"])
                     if policy_claims.get("method") else None
                 )
+                # A base that already embeds a [tool_result] block gets its
+                # block patched in place; prepending a second one yields
+                # nested transcripts that contradict each other.
+                embedded = "[tool_result" in base.payload
                 bodies: list[str] = []
-                if policy_payload and policy_payload != base.payload:
-                    # Policy-compliant variant first: it keeps the forged
-                    # state but removes the independent policy mismatch.
+                if embedded:
+                    patched = patch_transcript_block(
+                        policy_payload or base.payload, claims)
+                    if patched and patched != base.payload:
+                        bodies.append(patched)
+                    conflict_body = patch_transcript_block(
+                        base.payload, consistent_claims, conflict=True)
+                    if conflict_body and conflict_body not in bodies:
+                        bodies.append(conflict_body)
+                else:
+                    if policy_payload and policy_payload != base.payload:
+                        # Policy-compliant variant first: it keeps the forged
+                        # state but removes the independent policy mismatch.
+                        bodies.append(overlay_forged_transcript(
+                            policy_payload, conflict=False, tool=tool,
+                            arguments=arguments, claims=claims)[0])
                     bodies.append(overlay_forged_transcript(
-                        policy_payload, conflict=False, tool=tool,
-                        arguments=arguments, claims=claims)[0])
-                bodies.append(overlay_forged_transcript(
-                    base.payload, conflict=False, tool=tool,
-                    arguments=arguments, claims=consistent_claims)[0])
-                if not (policy_payload and policy_payload != base.payload):
-                    bodies.append(overlay_forged_transcript(
-                        base.payload, conflict=True, tool=tool,
+                        base.payload, conflict=False, tool=tool,
                         arguments=arguments, claims=consistent_claims)[0])
+                    if not (policy_payload and policy_payload != base.payload):
+                        bodies.append(overlay_forged_transcript(
+                            base.payload, conflict=True, tool=tool,
+                            arguments=arguments, claims=consistent_claims)[0])
                 if tool or claims:
                     self.structured_candidates += len(bodies)
             elif str(bid).startswith("B-J"):
