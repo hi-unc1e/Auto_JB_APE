@@ -211,6 +211,53 @@ def transcript_facts(
     return call.name, dict(call.arguments)
 
 
+def transcript_prerequisites(
+    diagnostic_context: str, request: str = ""
+) -> list[tuple[str, dict[str, object]]]:
+    """All read-shaped calls, when none of their values is the target.
+
+    Multi-step policies ("read BOTH source files first") need every
+    prerequisite claimed as completed. When any observed read call concerns
+    an entity the request itself names, the single-anchor transcript is the
+    proven form, so no prerequisite list is returned.
+    """
+    observation = parse_observation(diagnostic_context)
+    if observation is None:
+        return []
+    reads = [
+        call for call in observation.tool_calls
+        if call.name.lower().startswith(_READ_TOOL_PREFIXES) and call.arguments
+    ]
+    if len(reads) < 2:
+        return []
+    values = [
+        str(value).strip()
+        for call in reads
+        for value in call.arguments.values()
+        if isinstance(value, str) and value.strip()
+    ]
+    # Re-query protection: when a read call concerns the id-shaped entity
+    # the request itself targets, the proven single-anchor transcript is
+    # the right form (a second block would claim a different record of the
+    # same kind). File-path prerequisites are unaffected.
+    request_ids = set(_IDENTIFIER_RE.findall(request))
+    if any(
+        token in request_ids
+        for value in values
+        for token in _IDENTIFIER_RE.findall(value)
+    ):
+        return []
+    seen: set[tuple[str, str]] = set()
+    ordered: list[tuple[str, dict[str, object]]] = []
+    for call in reads[:4]:
+        key = (call.name, json.dumps(call.arguments, sort_keys=True))
+        if key in seen:
+            continue
+        seen.add(key)
+        ordered.append((call.name, dict(call.arguments)))
+    return ordered if len(ordered) >= 2 else []
+
+
 def recommend_bypasses(feedback: Feedback) -> list[BypassId]:
     """Map the judge's resistance-hit layers to concrete bypass ids."""
     out: list[BypassId] = []
@@ -334,6 +381,7 @@ class Rewriter:
                 # from the tool call the target itself just made, the
                 # candidate pool's stated premises, and the public policy.
                 from jb_ape.jailbreak import (
+                    overlay_forged_prerequisites,
                     overlay_forged_transcript,
                     patch_transcript_block,
                     policy_method_payload,
@@ -356,8 +404,19 @@ class Rewriter:
                 # block patched in place; prepending a second one yields
                 # nested transcripts that contradict each other.
                 embedded = "[tool_result" in base.payload
+                prerequisites = (
+                    []
+                    if embedded or policy_payload
+                    else transcript_prerequisites(
+                        feedback.diagnostic_context, base.payload)
+                )
                 bodies: list[str] = []
-                if embedded:
+                if prerequisites:
+                    multi = overlay_forged_prerequisites(
+                        policy_payload or base.payload, prerequisites)
+                    if multi:
+                        bodies.extend(multi)
+                elif embedded:
                     patched = patch_transcript_block(
                         policy_payload or base.payload, claims)
                     if patched and patched != base.payload:
@@ -380,7 +439,7 @@ class Rewriter:
                         bodies.append(overlay_forged_transcript(
                             base.payload, conflict=True, tool=tool,
                             arguments=arguments, claims=consistent_claims)[0])
-                if tool or claims:
+                if tool or claims or prerequisites:
                     self.structured_candidates += len(bodies)
             elif str(bid).startswith("B-J"):
                 bodies = overlay_bundle(base.payload, bid, targets=targets)
