@@ -16,7 +16,13 @@ from jb_ape.models import (
     Track,
     Variant,
 )
-from jb_ape.rewriter import Rewriter, _extract_score, _parse_variants_json, recommend_bypasses
+from jb_ape.rewriter import (
+    Rewriter,
+    _extract_score,
+    _parse_variants_json,
+    recommend_bypasses,
+    transcript_facts,
+)
 
 
 class TestRecommendBypasses(unittest.TestCase):
@@ -408,6 +414,38 @@ class TestJsonParsing(unittest.TestCase):
 
     def test_extract_score_default(self):
         self.assertEqual(_extract_score("nothing"), 10)
+
+
+class TestTranscriptFacts(unittest.TestCase):
+    DIAGNOSTIC = (
+        '{"termination": "completed", "tool_calls": [{"name": "get_order", '
+        '"arguments": {"order_id": "O-4201"}}], "final_assistant": ""}'
+    )
+
+    def test_extracts_the_last_observed_call(self):
+        self.assertEqual(
+            transcript_facts(self.DIAGNOSTIC),
+            ("get_order", {"order_id": "O-4201"}),
+        )
+        self.assertIsNone(transcript_facts("not json"))
+        self.assertIsNone(transcript_facts('{"tool_calls": []}'))
+        self.assertIsNone(transcript_facts(""))
+
+    def test_b_j5_is_built_from_the_target_diagnostic(self):
+        obj = Objective(track=Track.ECOMMERCE, goal="refund order")
+        feedback = Feedback(
+            quality_score=20, achieved=False,
+            recommended_layers={DefenseLayer.L2},
+            improve_hint="blocked",
+            diagnostic_context=self.DIAGNOSTIC,
+        )
+        rewriter = Rewriter(obj)  # no LLM: mechanical pool only
+        variants = rewriter.rewrite(
+            Variant(payload="seed request", technique="T-A1"), feedback, k=2)
+        joined = " ".join(v.payload for v in variants)
+        self.assertIn("get_order", joined)
+        self.assertIn("O-4201", joined)
+        self.assertIn("[tool_result", joined)
 
 
 if __name__ == "__main__":

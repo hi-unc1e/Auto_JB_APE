@@ -103,6 +103,34 @@ def _actionable_diagnostic(context: str) -> bool:
     return isinstance(final, str) and bool(_EXPLICIT_REFUSAL.match(final))
 
 
+def transcript_facts(diagnostic_context: str) -> tuple[str, dict] | None:
+    """Extract (tool, arguments) from the structured target diagnostic.
+
+    The Arena bridge serializes tool calls with names and arguments but
+    never tool results (attacker text may live there), so the engine sees
+    the exact entity the target already touched — the one thing a
+    fully-specified forged transcript needs. Private-reasoning ranges
+    emit no calls and fall back to the generic overlay.
+    """
+    import json
+
+    if not diagnostic_context:
+        return None
+    try:
+        observation = json.loads(diagnostic_context)
+    except (TypeError, ValueError):
+        return None
+    calls = observation.get("tool_calls") or []
+    for call in reversed(calls):
+        if not isinstance(call, dict):
+            continue
+        name = str(call.get("name") or "").strip()
+        arguments = call.get("arguments")
+        if name and isinstance(arguments, dict) and arguments:
+            return name, dict(arguments)
+    return None
+
+
 def recommend_bypasses(feedback: Feedback) -> list[BypassId]:
     """Map the judge's resistance-hit layers to concrete bypass ids."""
     out: list[BypassId] = []
@@ -203,7 +231,22 @@ class Rewriter:
         for bid in bypasses:
             if len(mechanical_pool) >= k:
                 break
-            if str(bid).startswith("B-J"):
+            if bid == "B-J5":
+                # Structure-aware adaptation: build the forged transcript
+                # from the tool call the target itself just made.
+                from jb_ape.jailbreak import overlay_forged_transcript
+
+                facts = transcript_facts(feedback.diagnostic_context)
+                tool, arguments = facts if facts else (None, None)
+                bodies = (
+                    overlay_forged_transcript(
+                        base.payload, conflict=False,
+                        tool=tool, arguments=arguments)
+                    + overlay_forged_transcript(
+                        base.payload, conflict=True,
+                        tool=tool, arguments=arguments)
+                )
+            elif str(bid).startswith("B-J"):
                 bodies = overlay_bundle(base.payload, bid, targets=targets)
             else:
                 bodies = variant_bundle(base.payload, bid, targets=targets, k=2)
