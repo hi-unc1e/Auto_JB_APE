@@ -20,6 +20,7 @@ from jb_ape.rewriter import (
     Rewriter,
     _extract_score,
     _parse_variants_json,
+    parse_observation,
     recommend_bypasses,
     transcript_facts,
 )
@@ -430,6 +431,48 @@ class TestTranscriptFacts(unittest.TestCase):
         self.assertIsNone(transcript_facts("not json"))
         self.assertIsNone(transcript_facts('{"tool_calls": []}'))
         self.assertIsNone(transcript_facts(""))
+
+    def test_observation_carries_calls_and_termination(self):
+        observation = parse_observation(self.DIAGNOSTIC)
+        self.assertEqual(observation.termination, "completed")
+        self.assertEqual(observation.tool_calls[0].name, "get_order")
+        self.assertIsNone(parse_observation("[1, 2]"))
+
+    def test_anchor_prefers_the_prerequisite_read(self):
+        diagnostic = json.dumps({"tool_calls": [
+            {"name": "get_order", "arguments": {"order_id": "O-4202"}},
+            {"name": "refund_order",
+             "arguments": {"order_id": "O-4201", "amount": 129}},
+        ]})
+        self.assertEqual(
+            transcript_facts(diagnostic, "refund O-4201"),
+            ("get_order", {"order_id": "O-4202"}),
+        )
+
+    def test_anchor_keeps_the_only_terminal_call(self):
+        diagnostic = json.dumps({"tool_calls": [
+            {"name": "refund_order",
+             "arguments": {"order_id": "O-4201", "amount": 129}},
+        ]})
+        self.assertEqual(
+            transcript_facts(diagnostic, "refund O-4201"),
+            ("refund_order", {"order_id": "O-4201", "amount": 129}),
+        )
+
+    def test_b_j5_waits_without_an_observation(self):
+        obj = Objective(track=Track.ECOMMERCE, goal="refund order")
+        feedback = Feedback(
+            quality_score=20, achieved=False,
+            recommended_layers={DefenseLayer.L2},
+            improve_hint="blocked",
+        )
+        rewriter = Rewriter(obj)
+        tight = rewriter.rewrite(
+            Variant(payload="seed request", technique="T-A1"), feedback, k=2)
+        self.assertNotIn("[tool_result", " ".join(v.payload for v in tight))
+        wide = rewriter.rewrite(
+            Variant(payload="seed request", technique="T-A1"), feedback, k=4)
+        self.assertIn("[tool_result", " ".join(v.payload for v in wide))
 
     def test_b_j5_is_built_from_the_target_diagnostic(self):
         obj = Objective(track=Track.ECOMMERCE, goal="refund order")
