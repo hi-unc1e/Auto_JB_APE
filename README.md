@@ -3,7 +3,7 @@
 Authorized red-teaming for LLM agents. The engine runs the loop itself — recon → generate → deliver → judge → mutate — and the verdict never comes from an LLM grading its own homework. It comes from evidence: canary strings, regex, tool-call traces.
 
 [![python](https://img.shields.io/badge/python-%E2%89%A53.10-blue)]()
-[![tests](https://img.shields.io/badge/tests-471%20passing-brightgreen)]()
+[![tests](https://img.shields.io/badge/tests-472%20passing-brightgreen)]()
 [![lint](https://img.shields.io/badge/ruff-clean-success)]()
 [![license](https://img.shields.io/badge/license-MIT-informational)]()
 [![authorized use only](https://img.shields.io/badge/use-authorized%20targets%20only-e5484d)]()

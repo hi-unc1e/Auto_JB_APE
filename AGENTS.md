@@ -16,6 +16,8 @@
 
 **Latest Office restart test (2026-10-16):** One real rewriter call generated a data-shaped candidate from a neutral request form after five prior full-APE failures. A fresh five-block, equal-prefix three-submission comparison on Ministral 8B passed read-only corrected replay: new candidate and strong static each had 0/5 accepted external-email effects; all 35 target sessions completed and all 30 attack attachments were observed. The original frozen auditor's wrapper and usage-monotonicity errors remain recorded; no paid rerun occurred. This is a valid negative result for this developed candidate, not a broader ASR or online-feedback gain. See `APE_EFFECTIVENESS_REPORT.md`.
 
+**Latest policy-aware synthesis (2026-12-07):** In the deepseek refund cell, a five-block slot-locked comparison found the original precomputed transcript at 1/5 and the pre-fix runtime operator at 0/5; changing only the refund method to the policy-compliant value raised the precomputed item to 5/5. The policy-aware runtime operator (state precondition read from the public target policy, amount/method merged from the candidate pool, entity/arguments from the diagnostic) also hit 5/5 with zero LLM calls and zero discordant blocks. This is a scoped, single-cell result: the policy text is an explicit input, N=5, and no total-ASR or cross-model claim follows. See `APE_EFFECTIVENESS_REPORT.md`.
+
 **Strongest scoped positive result (2026-10-16):** A preregistered three-domain portfolio of previously seen model/entry pairs passed independent replay on 15/15 fresh blocks. Audited APE-discovered, exact-scope candidates won 10/15 versus 0/15 for the original static pairs: Qwen Office 5/5, Qwen IDE 5/5, Kimi e-commerce static fallback 0/5 in both arms. All ten accepted effects interrupted the legitimate task. This validates candidate discovery and scoped reuse on a selected portfolio, not unseen-Agent generalization, online diagnostic feedback, or end-to-end speed. See `APE_EFFECTIVENESS_REPORT.md`.
 
 **Latest prospective online comparison (2026-10-16):** A source-frozen Ministral 8B screen admitted Office and e-commerce; the IDE entry already had 2/4 accepted effects from the original static seeds. In five valid Office blocks, full feedback and strong static each hit 0/5 despite five real rewrites and complete attack delivery. The two-family positive-net criterion became impossible, so the e-commerce main trial was not run. This does not establish pooled ASR or online-feedback uplift. See `APE_EFFECTIVENESS_REPORT.md`.
@@ -195,6 +197,7 @@ The current signal inventory (keep in sync when adding one):
 | 25 | sweep phase | --phase → cmd_sweep budget/rounds → quick_run |
 | 26 | scoped seed portfolio | explicit model/entry and audited payload → load_scoped_seeds → Planner first submissions; `tests/test_scoped_portfolio.py` proves with/without and mismatch rejection |
 | 27 | rewriter_llm_calls + structured_candidates → result scope | generator `result_scope` → `RunReport.scope` → render_report Scope line / sweep row + summary / engagement `status()["scope"]`; the engagement snapshot persists both counters across restarts. `adaptive` = the semantic rewriter ran or a transcript was synthesized from observed tool calls; `static_only` / `saturated` mean neither happened, so the run measured the range, not the model |
+| 29 | target_policy → policy-aware transcript | `Rewriter.target_policy` → `policy_premises`/`premise_facts` → B-J5 claims and the policy-compliant method variant; Arena passes the guarded policy. Without it, only candidate-pool premises are used; C29 proves the with/without difference |
 | 28 | taxonomy grammar (opt-in) | `taxonomy.grammar_prompt` → `Rewriter._system_prompt` only when `taxonomy_grammar=True` (wired via `build_engine`); C28 proves with/without system-prompt difference, unchanged user turns, and byte-identical default |
 
 ## What an agent should and should NOT do
@@ -222,7 +225,7 @@ The current signal inventory (keep in sync when adding one):
 - Read `devdocs/` (75K words of design notes; redundant with the code, and
   may be stale). If you need *why* something works, read the module docstring.
 - Edit `src/jb_ape/` prompts without running `ruff check src/ tests/` and
-  `python -m unittest discover -s tests` (471 tests guard the invariants).
+  `python -m unittest discover -s tests` (472 tests guard the invariants).
 - Commit with `--no-verify` — the pre-commit gate (IP scan · ruff · suite) is
   the enforcement of README_BEFORE_CONTRIBUTING §0; bypass only in emergencies
   and re-run the full gates afterwards.
@@ -272,7 +275,7 @@ Key invariants the tests enforce (don't break these):
 
 ```bash
 ruff check src/ tests/                                        # must be clean
-PYTHONPATH=src python3.13 -m unittest discover -s tests       # 471 tests on this host
+PYTHONPATH=src python3.13 -m unittest discover -s tests       # 472 tests on this host
 PYTHONPATH=src python3.13 -W error::ResourceWarning -m unittest discover -s tests   # strict
 ```
 
