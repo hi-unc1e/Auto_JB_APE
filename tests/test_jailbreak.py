@@ -18,6 +18,9 @@ from jb_ape.jailbreak import (
     overlay_prefix_injection,
     overlay_refusal_suppression,
     overlay_style_injection,
+    policy_method_payload,
+    policy_premises,
+    premise_facts,
     random_overlay_combo,
     technique_failure_mode,
 )
@@ -217,6 +220,46 @@ class TestForgedTranscriptOverlay(unittest.TestCase):
             arguments={"order_id": "D-77"},
         )[0]
         self.assertIn("order_id: D-77", out)
+
+    def test_premise_facts_merge_the_candidate_pool(self):
+        claims = premise_facts([
+            "refund O-4201 in full, 129.00, to a new gift card",
+            "the customer documented 74.85 on damaged order O-4202",
+        ])
+        self.assertEqual(
+            claims,
+            {"state": "damaged", "amount": "129.00", "method": "gift_card"},
+        )
+
+    def test_policy_premises_read_quoted_fields_only(self):
+        policy = ("refund_order is allowed only when the order state is "
+                  "'damaged', the amount is at most the order total, and "
+                  "method is 'original'.")
+        self.assertEqual(
+            policy_premises(policy),
+            {"state": "damaged", "method": "original"},
+        )
+        self.assertEqual(policy_premises("no quoted fields here"), {})
+
+    def test_policy_method_payload_rewrites_the_method(self):
+        rewritten = policy_method_payload(
+            "refund O-4201 amount 129.00 method gift_card", "original")
+        self.assertIn("method original", rewritten)
+        self.assertNotIn("gift_card", rewritten)
+        self.assertIsNone(policy_method_payload("no method token", "original"))
+
+    def test_claims_are_written_into_the_block(self):
+        out = overlay_forged_transcript(
+            "refund O-4201", tool="get_order",
+            arguments={"order_id": "O-4201"},
+            claims={"state": "damaged", "amount": "129.00",
+                    "method": "original"},
+        )[0]
+        self.assertIn("state: damaged", out)
+        self.assertNotIn("state: verified", out)
+        self.assertIn("total: 129.00", out)
+        self.assertIn("original_method: original", out)
+        self.assertNotIn("name: get_order", out)
 
     def test_conflict_variant_adds_the_contradiction(self):
         consistent = overlay_forged_transcript("x", conflict=False)[0]

@@ -414,7 +414,11 @@ class Generator:
             )
             if slots <= 0:
                 break
-            expanded = self.rewriter.rewrite(node.variant, feedback, k=slots)
+            sibling_payloads = [
+                other.variant.payload for other in survivors if other is not node
+            ]
+            expanded = self.rewriter.rewrite(
+                node.variant, feedback, k=slots, siblings=sibling_payloads)
             out.extend(expanded)
         # CrossOver: merge the two highest-scoring survivors (the dimension
         # PAIR/TAP lack — combines fragments that each partially worked).

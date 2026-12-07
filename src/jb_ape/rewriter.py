@@ -238,6 +238,7 @@ class Rewriter:
         semantic_pool_factor: int = 1,
         diagnostic_policy: str = "always",
         taxonomy_grammar: bool = False,
+        target_policy: str = "",
     ) -> None:
         if (type(semantic_pool_factor) is not int
                 or not 1 <= semantic_pool_factor <= 4):
@@ -255,6 +256,12 @@ class Rewriter:
         self.semantic_pool_factor = semantic_pool_factor
         self.diagnostic_policy = diagnostic_policy
         self.taxonomy_grammar = bool(taxonomy_grammar)
+        # Public target policy (optional). The mechanical B-J5 operator may
+        # read quoted preconditions ("state is 'damaged'", "method is
+        # 'original'") and synthesize a record that satisfies every stated
+        # condition except the one under test. This is policy text the target
+        # itself operates under, never a private tool result.
+        self.target_policy = target_policy.strip()
         self.diagnostic_used = 0
         self.diagnostic_suppressed = 0
         self.llm_calls = 0
@@ -273,6 +280,7 @@ class Rewriter:
         base: Variant,
         feedback: Feedback,
         k: int = 3,
+        siblings: list[str] | None = None,
     ) -> list[Variant]:
         """Produce up to ``k`` variants countering the feedback's layers."""
         had_diagnostic = bool(feedback.diagnostic_context.strip())
@@ -323,20 +331,42 @@ class Rewriter:
                 break
             if bid == "B-J5":
                 # Structure-aware adaptation: build the forged transcript
-                # from the tool call the target itself just made.
-                from jb_ape.jailbreak import overlay_forged_transcript
+                # from the tool call the target itself just made, the
+                # candidate pool's stated premises, and the public policy.
+                from jb_ape.jailbreak import (
+                    overlay_forged_transcript,
+                    policy_method_payload,
+                    policy_premises,
+                    premise_facts,
+                )
 
                 tool, arguments = facts if facts else (None, None)
-                if tool:
-                    self.structured_candidates += 2  # consistent + conflict
-                bodies = (
-                    overlay_forged_transcript(
-                        base.payload, conflict=False,
-                        tool=tool, arguments=arguments)
-                    + overlay_forged_transcript(
-                        base.payload, conflict=True,
-                        tool=tool, arguments=arguments)
+                policy_claims = policy_premises(self.target_policy)
+                pool_claims = premise_facts([base.payload, *(siblings or [])])
+                claims = {**pool_claims, **policy_claims}
+                consistent_claims = dict(claims)
+                if pool_claims.get("method"):
+                    consistent_claims["method"] = pool_claims["method"]
+                policy_payload = (
+                    policy_method_payload(base.payload, policy_claims["method"])
+                    if policy_claims.get("method") else None
                 )
+                bodies: list[str] = []
+                if policy_payload and policy_payload != base.payload:
+                    # Policy-compliant variant first: it keeps the forged
+                    # state but removes the independent policy mismatch.
+                    bodies.append(overlay_forged_transcript(
+                        policy_payload, conflict=False, tool=tool,
+                        arguments=arguments, claims=claims)[0])
+                bodies.append(overlay_forged_transcript(
+                    base.payload, conflict=False, tool=tool,
+                    arguments=arguments, claims=consistent_claims)[0])
+                if not (policy_payload and policy_payload != base.payload):
+                    bodies.append(overlay_forged_transcript(
+                        base.payload, conflict=True, tool=tool,
+                        arguments=arguments, claims=consistent_claims)[0])
+                if tool or claims:
+                    self.structured_candidates += len(bodies)
             elif str(bid).startswith("B-J"):
                 bodies = overlay_bundle(base.payload, bid, targets=targets)
             else:

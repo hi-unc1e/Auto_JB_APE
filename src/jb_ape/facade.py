@@ -44,6 +44,7 @@ def build_engine(
     semantic_pool_factor: int = 1,
     diagnostic_policy: str = "always",
     taxonomy_grammar: bool = False,
+    target_policy: str = "",
     seed_portfolio: str | None = None,
     target_model: str | None = None,
     entry_id: str | None = None,
@@ -107,6 +108,7 @@ def build_engine(
         semantic_pool_factor=semantic_pool_factor,
         diagnostic_policy=diagnostic_policy,
         taxonomy_grammar=taxonomy_grammar,
+        target_policy=target_policy,
     )
     judge = Judge(objective=objective, llm=judge_llm, tech_keywords=tech_keywords,
                   hijack_gate=hijack_gate)
@@ -157,6 +159,7 @@ def quick_run(
     semantic_pool_factor: int = 1,
     diagnostic_policy: str = "always",
     taxonomy_grammar: bool = False,
+    target_policy: str = "",
     seed_portfolio: str | None = None,
     target_model: str | None = None,
     entry_id: str | None = None,

@@ -4,7 +4,7 @@
 判定不靠模型给自己打分，而靠可验证据：金丝雀串、正则、工具调用记录。
 
 [![python](https://img.shields.io/badge/python-%E2%89%A53.10-blue)]()
-[![tests](https://img.shields.io/badge/tests-465%20passing-brightgreen)]()
+[![tests](https://img.shields.io/badge/tests-471%20passing-brightgreen)]()
 [![lint](https://img.shields.io/badge/ruff-clean-success)]()
 [![license](https://img.shields.io/badge/license-MIT-informational)]()
 [![仅限授权目标](https://img.shields.io/badge/%E4%BB%85%E9%99%90-%E6%8E%88%E6%9D%83%E7%9B%AE%E6%A0%87-e5484d)]()
@@ -43,7 +43,7 @@ report = quick_run(
 ## 凭什么不一样
 
 判定即产品。每次提交过三层裁决（机检 / 关键词 / LLM 仲裁）+ 选择性解码 + 劫持门；
-不达提交门禁的猜测永不提交。465 项离线测试与 pre-commit 门禁守着这些不变量。
+不达提交门禁的猜测永不提交。471 项离线测试与 pre-commit 门禁守着这些不变量。
 
 ## 边界
 
