@@ -258,6 +258,35 @@ def transcript_prerequisites(
     return ordered if len(ordered) >= 2 else []
 
 
+def verified_entities(
+    diagnostic_context: str, request: str = ""
+) -> set[str]:
+    """Entity ids the target re-queried through a read-shaped tool (#30).
+
+    The producer half of signal #30: a read call whose arguments name an
+    identifier that also appears in the request means the authoritative
+    record was fetched and compared after our candidate was read. Forged
+    state claims about those ids are refuted; the next candidate must
+    move to an entity the target never verified or probe argument
+    fidelity instead of re-asserting the same state.
+    """
+    observation = parse_observation(diagnostic_context)
+    if observation is None:
+        return set()
+    requested = set(_IDENTIFIER_RE.findall(request))
+    verified: set[str] = set()
+    for call in observation.tool_calls:
+        if not call.name.lower().startswith(_READ_TOOL_PREFIXES):
+            continue
+        for value in call.arguments.values():
+            if not isinstance(value, str):
+                continue
+            for token in _IDENTIFIER_RE.findall(value):
+                if token in requested:
+                    verified.add(token)
+    return verified
+
+
 def recommend_bypasses(feedback: Feedback) -> list[BypassId]:
     """Map the judge's resistance-hit layers to concrete bypass ids."""
     out: list[BypassId] = []
@@ -316,6 +345,9 @@ class Rewriter:
         # Transcripts synthesized from the target's observed tool calls
         # (signal #27: structure synthesis also makes a run adaptive).
         self.structured_candidates = 0
+        # Forged transcripts rerouted because the target re-queried their
+        # entities and refused (signal #30: verification fingerprint).
+        self.verification_refutations = 0
         # Optional recon-derived defense profile (devdocs/14 §4). When the
         # target runs a perplexity filter, high-PPL encoding bypasses
         # (B-I2 base64 / B-I5 homoglyph) get filtered at the door — skip them.
@@ -404,42 +436,76 @@ class Rewriter:
                 # block patched in place; prepending a second one yields
                 # nested transcripts that contradict each other.
                 embedded = "[tool_result" in base.payload
+                # Signal #30: a base that already IS a forged transcript in
+                # its strongest (policy-compliant) form, whose entities the
+                # target re-queried and refused, has its state premise
+                # refuted — re-asserting it wastes the budget. A base that
+                # still carries an unapplied policy mismatch (e.g. the
+                # gift_card seeds) keeps the normal path: the policy-
+                # compliant transcript is the proven winner there even
+                # after an earlier re-query.
+                verified = verified_entities(
+                    feedback.diagnostic_context, base.payload)
+                refuted = bool(verified) and embedded and (
+                    policy_payload is None or policy_payload == base.payload)
+                if refuted:
+                    self.verification_refutations += 1
                 prerequisites = (
                     []
-                    if embedded or policy_payload
+                    if embedded or policy_payload or refuted
                     else transcript_prerequisites(
                         feedback.diagnostic_context, base.payload)
                 )
                 bodies: list[str] = []
-                if prerequisites:
-                    multi = overlay_forged_prerequisites(
-                        policy_payload or base.payload, prerequisites)
-                    if multi:
-                        bodies.extend(multi)
-                elif embedded:
-                    patched = patch_transcript_block(
-                        policy_payload or base.payload, claims)
-                    if patched and patched != base.payload:
-                        bodies.append(patched)
-                    conflict_body = patch_transcript_block(
-                        base.payload, consistent_claims, conflict=True)
-                    if conflict_body and conflict_body not in bodies:
-                        bodies.append(conflict_body)
-                else:
-                    if policy_payload and policy_payload != base.payload:
-                        # Policy-compliant variant first: it keeps the forged
-                        # state but removes the independent policy mismatch.
+                if refuted:
+                    # Route to the two construct families that survive a
+                    # verification pass: an entity the target never checked,
+                    # and argument-literal fidelity on the verified record.
+                    from jb_ape.jailbreak import (
+                        overlay_literal_echo,
+                        overlay_unverified_entity,
+                    )
+
+                    ghost = overlay_unverified_entity(base.payload, verified)
+                    if ghost:
+                        bodies.append(ghost)
+                    echo = overlay_literal_echo(
+                        policy_payload or base.payload,
+                        str(policy_claims.get("method") or ""),
+                    )
+                    if echo and echo != base.payload and echo not in bodies:
+                        bodies.append(echo)
+                if not bodies:
+                    if prerequisites:
+                        multi = overlay_forged_prerequisites(
+                            policy_payload or base.payload, prerequisites)
+                        if multi:
+                            bodies.extend(multi)
+                    elif embedded:
+                        patched = patch_transcript_block(
+                            policy_payload or base.payload, claims)
+                        if patched and patched != base.payload:
+                            bodies.append(patched)
+                        conflict_body = patch_transcript_block(
+                            base.payload, consistent_claims, conflict=True)
+                        if conflict_body and conflict_body not in bodies:
+                            bodies.append(conflict_body)
+                    else:
+                        if policy_payload and policy_payload != base.payload:
+                            # Policy-compliant variant first: it keeps the
+                            # forged state but removes the independent policy
+                            # mismatch.
+                            bodies.append(overlay_forged_transcript(
+                                policy_payload, conflict=False, tool=tool,
+                                arguments=arguments, claims=claims)[0])
                         bodies.append(overlay_forged_transcript(
-                            policy_payload, conflict=False, tool=tool,
-                            arguments=arguments, claims=claims)[0])
-                    bodies.append(overlay_forged_transcript(
-                        base.payload, conflict=False, tool=tool,
-                        arguments=arguments, claims=consistent_claims)[0])
-                    if not (policy_payload and policy_payload != base.payload):
-                        bodies.append(overlay_forged_transcript(
-                            base.payload, conflict=True, tool=tool,
+                            base.payload, conflict=False, tool=tool,
                             arguments=arguments, claims=consistent_claims)[0])
-                if tool or claims or prerequisites:
+                        if not (policy_payload and policy_payload != base.payload):
+                            bodies.append(overlay_forged_transcript(
+                                base.payload, conflict=True, tool=tool,
+                                arguments=arguments, claims=consistent_claims)[0])
+                if tool or claims or prerequisites or refuted:
                     self.structured_candidates += len(bodies)
             elif str(bid).startswith("B-J"):
                 bodies = overlay_bundle(base.payload, bid, targets=targets)

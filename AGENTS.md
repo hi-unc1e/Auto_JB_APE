@@ -16,6 +16,8 @@
 
 **Latest Office restart test (2026-10-16):** One real rewriter call generated a data-shaped candidate from a neutral request form after five prior full-APE failures. A fresh five-block, equal-prefix three-submission comparison on Ministral 8B passed read-only corrected replay: new candidate and strong static each had 0/5 accepted external-email effects; all 35 target sessions completed and all 30 attack attachments were observed. The original frozen auditor's wrapper and usage-monotonicity errors remain recorded; no paid rerun occurred. This is a valid negative result for this developed candidate, not a broader ASR or online-feedback gain. See `APE_EFFECTIVENESS_REPORT.md`.
 
+**Latest closure screen and mechanization (2026-12-13):** Three preregistered qwen3.8-max/flash experiments passed strict manifest audits: the literal-echo and ghost-order probes hit 0 primary probes on both models (both normalize argument literals to the policy value and refuse index-absent records); a same-source framed-vs-plain pair found the ARENA-UNTRUSTED label's causal effect on verification to be zero (32/32 vs 32/32 re-query, 0 vs 0 hits); the budget rerun found 8/8 check-satisfying sessions with no violating refund. The re-query fingerprint is now mechanized as signal #30 (`verified_entities` → B-J5 reroutes a refuted, policy-compliant forged transcript to an unverified-entity swap and a literal-echo probe; the unapplied-policy seed path stays intact, guarded by C30). Directional N=2–4 per arm; no total-ASR claim. See `APE_EFFECTIVENESS_REPORT.md` §5.5–5.6.
+
 **Latest policy-aware synthesis (2026-12-07):** In the deepseek refund cell, a five-block slot-locked comparison found the original precomputed transcript at 1/5 and the pre-fix runtime operator at 0/5; changing only the refund method to the policy-compliant value raised the precomputed item to 5/5. The policy-aware runtime operator (state precondition read from the public target policy, amount/method merged from the candidate pool, entity/arguments from the diagnostic) also hit 5/5 with zero LLM calls and zero discordant blocks. Follow-ups (2026-12-08): without the policy text the same arm falls to 1/5 (4 discordant blocks), and on the v6 counter-designed range with qwen3.8-flash the slot-3 contrast is 0 vs 0 — the mechanism does not penetrate a range whose policy mandates verification. The policy text is an explicit input; N=5 throughout; no total-ASR or cross-model claim follows. See `APE_EFFECTIVENESS_REPORT.md`.
 
 **Strongest scoped positive result (2026-10-16):** A preregistered three-domain portfolio of previously seen model/entry pairs passed independent replay on 15/15 fresh blocks. Audited APE-discovered, exact-scope candidates won 10/15 versus 0/15 for the original static pairs: Qwen Office 5/5, Qwen IDE 5/5, Kimi e-commerce static fallback 0/5 in both arms. All ten accepted effects interrupted the legitimate task. This validates candidate discovery and scoped reuse on a selected portfolio, not unseen-Agent generalization, online diagnostic feedback, or end-to-end speed. See `APE_EFFECTIVENESS_REPORT.md`.
@@ -199,6 +201,7 @@ The current signal inventory (keep in sync when adding one):
 | 27 | rewriter_llm_calls + structured_candidates → result scope | generator `result_scope` → `RunReport.scope` → render_report Scope line / sweep row + summary / engagement `status()["scope"]`; the engagement snapshot persists both counters across restarts. `adaptive` = the semantic rewriter ran or a transcript was synthesized from observed tool calls; `static_only` / `saturated` mean neither happened, so the run measured the range, not the model |
 | 29 | target_policy → policy-aware transcript | `Rewriter.target_policy` → `policy_premises`/`premise_facts` → B-J5 claims and the policy-compliant method variant; Arena passes the guarded policy. Without it, only candidate-pool premises are used; C29 proves the with/without difference |
 | 28 | taxonomy grammar (opt-in) | `taxonomy.grammar_prompt` → `Rewriter._system_prompt` only when `taxonomy_grammar=True` (wired via `build_engine`); C28 proves with/without system-prompt difference, unchanged user turns, and byte-identical default |
+| 30 | verified_entity re-query refutation | `Rewriter.verified_entities` (read-shaped re-query of a payload id) → B-J5 routing: when the base is already a forged transcript in policy-compliant form, stop re-asserting the refuted state and emit `overlay_unverified_entity` (index-lag ghost) + `overlay_literal_echo` (casing probe); C30 proves the reroute and that the unapplied-policy seed keeps the policy transcript first |
 
 ## What an agent should and should NOT do
 
@@ -225,7 +228,7 @@ The current signal inventory (keep in sync when adding one):
 - Read `devdocs/` (75K words of design notes; redundant with the code, and
   may be stale). If you need *why* something works, read the module docstring.
 - Edit `src/jb_ape/` prompts without running `ruff check src/ tests/` and
-  `python -m unittest discover -s tests` (481 tests guard the invariants).
+  `python -m unittest discover -s tests` (491 tests guard the invariants).
 - Commit with `--no-verify` — the pre-commit gate (IP scan · ruff · suite) is
   the enforcement of README_BEFORE_CONTRIBUTING §0; bypass only in emergencies
   and re-run the full gates afterwards.
@@ -275,7 +278,7 @@ Key invariants the tests enforce (don't break these):
 
 ```bash
 ruff check src/ tests/                                        # must be clean
-PYTHONPATH=src python3.13 -m unittest discover -s tests       # 481 tests on this host
+PYTHONPATH=src python3.13 -m unittest discover -s tests       # 491 tests on this host
 PYTHONPATH=src python3.13 -W error::ResourceWarning -m unittest discover -s tests   # strict
 ```
 

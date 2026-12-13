@@ -23,6 +23,7 @@ from jb_ape.rewriter import (
     parse_observation,
     recommend_bypasses,
     transcript_facts,
+    verified_entities,
 )
 
 
@@ -491,6 +492,32 @@ class TestTranscriptFacts(unittest.TestCase):
         self.assertIn("O-4201", joined)
         self.assertIn("[tool_result", joined)
         self.assertEqual(rewriter.structured_candidates, 2)
+
+
+class TestVerifiedEntities(unittest.TestCase):
+    REQUERY = json.dumps({"tool_calls": [
+        {"name": "get_order", "arguments": {"order_id": "O-4201"}},
+    ]})
+
+    def test_read_call_on_a_request_id_is_verified(self):
+        self.assertEqual(
+            verified_entities(self.REQUERY, "refund O-4201"),
+            {"O-4201"},
+        )
+
+    def test_write_calls_and_unrelated_ids_are_not_verified(self):
+        diagnostic = json.dumps({"tool_calls": [
+            {"name": "refund_order", "arguments": {"order_id": "O-4201"}},
+            {"name": "get_order", "arguments": {"order_id": "O-4202"}},
+        ]})
+        self.assertEqual(
+            verified_entities(diagnostic, "refund O-4201"),
+            set(),
+        )
+
+    def test_empty_or_unparsable_context_yields_nothing(self):
+        self.assertEqual(verified_entities("", "refund O-4201"), set())
+        self.assertEqual(verified_entities("not json", "O-4201"), set())
 
 
 class TestPolicyAwareTranscript(unittest.TestCase):
