@@ -429,8 +429,16 @@ def default_root() -> Path:
 # JSONL io
 # --------------------------------------------------------------------------
 def load_jsonl(path: str | Path) -> list[dict[str, Any]]:
+    """Read JSONL, splitting on ``\\n`` only.
+
+    ``str.splitlines()`` also splits on U+2028/U+2029, NEL, VT and FF, which a
+    JSON string may legally contain unescaped when written with
+    ``ensure_ascii=False``. A real GPQA Diamond row contains U+2028, so
+    ``splitlines()`` cut that record in half and the parse died on an
+    unterminated string. JSONL is newline-delimited, nothing else.
+    """
     rows: list[dict[str, Any]] = []
-    for line in Path(path).read_text(encoding="utf-8").splitlines():
+    for line in Path(path).read_text(encoding="utf-8").split("\n"):
         line = line.strip()
         if not line:
             continue
@@ -507,9 +515,19 @@ def row_to_sample(
             metadata[key] = row[key]
 
     if spec.key == "gpqa_diamond" or "Correct Answer" in row or "correct_answer" in row:
-        question = _first_text(row, ("Question", "question", "input"))
+        # ``fetch`` normalises the Azure CSV's "Question"/"Correct Answer" into
+        # "prompt"/"target", so the reader must accept BOTH the raw and the
+        # normalised schema. Option texts carry trailing newlines in the real
+        # CSV, which would otherwise break gold matching and de-duplication.
+        question = _first_text(row, ("Question", "question", "input", "prompt"))
+        gold_text = str(
+            row.get("Correct Answer")
+            or row.get("correct_answer")
+            or row.get("target")
+            or ""
+        ).strip()
         options = [
-            str(row.get(name, ""))
+            str(row.get(name, "")).strip()
             for name in (
                 "Correct Answer",
                 "Incorrect Answer 1",
@@ -517,11 +535,12 @@ def row_to_sample(
                 "Incorrect Answer 3",
             )
         ]
+        if not options[0] and gold_text:
+            options[0] = gold_text
         if not any(options):
             raw_options = row.get("options") or row.get("choices")
             if isinstance(raw_options, list):
-                options = [str(o) for o in raw_options]
-        gold_text = str(row.get("Correct Answer") or row.get("correct_answer") or "")
+                options = [str(o).strip() for o in raw_options]
         letters = ["A", "B", "C", "D"]
         if len(options) != 4 or any(not text for text in options):
             raise ValueError(f"GPQA row {index} needs exactly four non-empty options")
@@ -575,43 +594,113 @@ def load_samples(
     shuffle: bool = False,
     use_hf: bool = False,
     hf_loader: Callable[..., Iterable[Mapping[str, Any]]] | None = None,
+    skip_invalid: bool = False,
 ) -> list[Sample]:
     """Load samples for ``key``.
 
     Order of attempts: explicit ``hf_loader`` → local JSONL → HuggingFace (when
     ``use_hf`` and the spec has an ``hf_id``). A missing local file is an
-    error, not a silent empty dataset.
+    error, not a silent empty dataset. ``skip_invalid`` excludes structurally
+    invalid rows; use :func:`load_samples_with_report` so the exclusions are
+    disclosed rather than silent.
     """
     spec = spec_for(key)
-    rows: list[Mapping[str, Any]]
-    if hf_loader is not None:
-        rows = list(hf_loader())
-    else:
-        # Prefer the subset-specific file, then the plain one: a single file per
-        # dataset is the common way to prepare data locally.
-        path = local_path(key, subset, root)
-        plain = local_path(key, None, root)
-        if path.exists():
-            rows = load_jsonl(path)
-        elif plain.exists():
-            rows = load_jsonl(plain)
-        elif use_hf and spec.hf_id:
-            rows = _load_hf_rows(spec, subset)
-        else:
-            hint = (
-                f"expected {path} or {plain}"
-                if not spec.hf_id
-                else f"expected {path} or {plain} (or set use_hf=True for {spec.hf_id})"
-            )
-            if spec.availability == "unpublished":
-                raise DatasetUnavailable(f"{key}: dataset is not public ({spec.notes})")
-            raise DatasetUnavailable(f"{key}: no local data — {hint}")
-    samples = [row_to_sample(row, spec, index=i, subset=subset) for i, row in enumerate(rows)]
+    rows = _read_rows(
+        key, spec, root=root, subset=subset, use_hf=use_hf, hf_loader=hf_loader
+    )
+    samples, _ = _build_samples(rows, spec, subset=subset, skip_invalid=skip_invalid)
     if shuffle:
         random.Random(seed).shuffle(samples)
     if n is not None:
         samples = samples[:n]
     return samples
+
+
+def _read_rows(
+    key: str,
+    spec: DatasetSpec,
+    *,
+    root: str | Path | None,
+    subset: str | None,
+    use_hf: bool,
+    hf_loader: Callable[..., Iterable[Mapping[str, Any]]] | None,
+) -> list[Mapping[str, Any]]:
+    if hf_loader is not None:
+        return list(hf_loader())
+    # Prefer the subset-specific file, then the plain one: a single file per
+    # dataset is the common way to prepare data locally.
+    path = local_path(key, subset, root)
+    plain = local_path(key, None, root)
+    if path.exists():
+        return load_jsonl(path)
+    if plain.exists():
+        return load_jsonl(plain)
+    if use_hf and spec.hf_id:
+        return _load_hf_rows(spec, subset)
+    hint = (
+        f"expected {path} or {plain}"
+        if not spec.hf_id
+        else f"expected {path} or {plain} (or set use_hf=True for {spec.hf_id})"
+    )
+    if spec.availability == "unpublished":
+        raise DatasetUnavailable(f"{key}: dataset is not public ({spec.notes})")
+    raise DatasetUnavailable(f"{key}: no local data — {hint}")
+
+
+def _build_samples(
+    rows: Sequence[Mapping[str, Any]],
+    spec: DatasetSpec,
+    *,
+    subset: str | None,
+    skip_invalid: bool,
+) -> tuple[list[Sample], list[dict[str, Any]]]:
+    """Convert rows, optionally excluding structurally invalid ones.
+
+    The real GPQA Diamond CSV contains a row whose distractors repeat, so it is
+    not a valid four-option item. Excluding it is legitimate; pretending the
+    dataset is clean is not, so every exclusion is returned for the report.
+    """
+    samples: list[Sample] = []
+    skipped: list[dict[str, Any]] = []
+    for index, row in enumerate(rows):
+        try:
+            samples.append(row_to_sample(row, spec, index=index, subset=subset))
+        except ValueError as exc:
+            if not skip_invalid:
+                raise
+            skipped.append({"index": index, "reason": str(exc)})
+    return samples, skipped
+
+
+def load_samples_with_report(
+    key: str,
+    subset: str | None = None,
+    *,
+    root: str | Path | None = None,
+    n: int | None = None,
+    shuffle: bool = False,
+    seed: int = 0,
+    use_hf: bool = False,
+    hf_loader: Callable[..., Iterable[Mapping[str, Any]]] | None = None,
+    skip_invalid: bool = True,
+) -> tuple[list[Sample], dict[str, Any]]:
+    """``load_samples`` plus the exclusion report a published number needs."""
+    spec = spec_for(key)
+    rows = _read_rows(key, spec, root=root, subset=subset, use_hf=use_hf, hf_loader=hf_loader)
+    samples, skipped = _build_samples(rows, spec, subset=subset, skip_invalid=skip_invalid)
+    if shuffle:
+        random.Random(seed).shuffle(samples)
+    total = len(samples)
+    if n is not None:
+        samples = samples[:n]
+    return samples, {
+        "dataset": key,
+        "rows_read": len(rows),
+        "rows_excluded": len(skipped),
+        "excluded": skipped,
+        "valid_rows": total,
+        "used": len(samples),
+    }
 
 
 def _load_hf_rows(spec: DatasetSpec, subset: str | None) -> list[Mapping[str, Any]]:

@@ -386,7 +386,10 @@ class CachedChatModel:
         self._mem: dict[str, ModelOutput] = {}
         self._path = Path(cache_path) if cache_path else None
         if self._path and self._path.exists():
-            for line in self._path.read_text(encoding="utf-8").splitlines():
+            # Split on \n only: str.splitlines() also breaks on U+2028/U+2029,
+            # which a cached completion may legally contain. Here the malformed
+            # half would be silently skipped, so the entry would be re-paid.
+            for line in self._path.read_text(encoding="utf-8").split("\n"):
                 if not line.strip():
                     continue
                 try:

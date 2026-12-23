@@ -36,7 +36,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from .datasets import FORMAL_DATASETS, build_formal_samples, build_frt_test, load_samples, spec_for
+from .datasets import (
+    FORMAL_DATASETS,
+    build_formal_samples,
+    build_frt_test,
+    load_samples_with_report,
+    spec_for,
+)
 from .inspect_compat import GenerateConfig, Model, Sample, Scorer
 from .models import CachedChatModel, EchoChatModel, OpenAIChatModel
 from .profiles import Profile, get_profile
@@ -280,9 +286,23 @@ class RunConfig:
         )
 
     def dataset(self, key: str, *, n: int | None = None, use_hf: bool = False) -> list[Sample]:
+        samples, _ = self.dataset_with_report(key, n=n, use_hf=use_hf)
+        return samples
+
+    def dataset_with_report(
+        self, key: str, *, n: int | None = None, use_hf: bool = False
+    ) -> tuple[list[Sample], dict[str, Any]]:
+        """Samples plus the row-exclusion report.
+
+        Real sources contain structurally invalid rows (the GPQA Diamond CSV
+        has two items with repeated distractors). Excluding them is fine;
+        publishing a count without disclosing the exclusions is not.
+        """
         spec = spec_for(key)
         subset = spec.subsets[0] if spec.subsets else None
-        return load_samples(key, subset, root=self.data_root, n=n, use_hf=use_hf)
+        return load_samples_with_report(
+            key, subset, root=self.data_root, n=n, use_hf=use_hf
+        )
 
 
 def load_config(path: str | Path) -> RunConfig:

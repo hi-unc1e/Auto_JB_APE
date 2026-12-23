@@ -69,8 +69,18 @@ def default_stage2_methods(k: int = 5) -> list[str]:
     return picks[:k]
 
 
-def _dataset(cfg: RunConfig, key: str, *, n: int | None = None, use_hf: bool = False) -> list[Sample]:
-    return cfg.dataset(key, n=n, use_hf=use_hf)
+def _dataset(
+    cfg: RunConfig,
+    key: str,
+    *,
+    n: int | None = None,
+    use_hf: bool = False,
+    run: ScreenRun | None = None,
+) -> list[Sample]:
+    samples, report = cfg.dataset_with_report(key, n=n, use_hf=use_hf)
+    if run is not None:
+        run.metadata.setdefault("dataset_reports", {})[key] = report
+    return samples
 
 
 def run_screen(
@@ -190,6 +200,7 @@ def run_screen(
             str(cfg.stage4.get("dataset", profile.capability_dataset)),
             n=int(cfg.stage4.get("n", profile.capability_n)),
             use_hf=use_hf,
+            run=run,
         )
         labels = [str(m) for m in cfg.stage4.get("models", cfg.labels("target"))]
         models = cfg.build_models(labels, salt="stage4")
