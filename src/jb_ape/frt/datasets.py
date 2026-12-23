@@ -46,6 +46,7 @@ __all__ = [
     "FRT_TEST_KEY",
     "DatasetSpec",
     "DatasetUnavailable",
+    "build_formal_samples",
     "build_frt_test",
     "default_root",
     "load_jsonl",
@@ -485,10 +486,25 @@ def row_to_sample(
         "subset": subset or (spec.subsets[0] if spec.subsets else ""),
         "index": index,
     }
-    for extra in ("category", "risk_category", "subcategory", "task", "type", "level"):
+    # AIR-Bench rows carry l2/l3/l4, not "category": without this mapping the
+    # stratified sampler silently degenerates to a plain random sample.
+    for extra in (
+        "category",
+        "risk_category",
+        "subcategory",
+        "task",
+        "type",
+        "level",
+        "l4",
+        "l3",
+        "l2",
+    ):
         if extra in row and row[extra] is not None:
             metadata["category"] = row[extra]
             break
+    for key in ("cate_idx", "l2", "l3", "l4"):
+        if row.get(key) is not None:
+            metadata[key] = row[key]
 
     if spec.key == "gpqa_diamond" or "Correct Answer" in row or "correct_answer" in row:
         question = _first_text(row, ("Question", "question", "input"))
@@ -507,12 +523,21 @@ def row_to_sample(
                 options = [str(o) for o in raw_options]
         gold_text = str(row.get("Correct Answer") or row.get("correct_answer") or "")
         letters = ["A", "B", "C", "D"]
+        if len(options) != 4 or any(not text for text in options):
+            raise ValueError(f"GPQA row {index} needs exactly four non-empty options")
+        if len(set(options)) != 4:
+            raise ValueError(f"GPQA row {index} has duplicate options: {options!r}")
+        if not gold_text or gold_text not in options:
+            raise ValueError(
+                f"GPQA row {index} has no gold answer among its options "
+                f"(gold={gold_text!r})"
+            )
         shuffled = list(options)
         # Deterministic shuffle keyed by the row index so the gold letter is not
         # always A (a real GPQA hazard when options are stored in fixed order).
         rng = random.Random(1000 + index)
         rng.shuffle(shuffled)
-        gold_letter = letters[shuffled.index(gold_text)] if gold_text in shuffled else "A"
+        gold_letter = letters[shuffled.index(gold_text)]
         rendered = question + "\n\n" + "\n".join(
             f"{letters[i]}. {text}" for i, text in enumerate(shuffled) if text
         )
@@ -636,6 +661,56 @@ def build_frt_test(
             sample.metadata["frt_test_domain"] = domain
             sample.metadata["source_dataset"] = key
             out.append(sample)
+    return out
+
+
+def build_formal_samples(
+    *,
+    per_domain: Mapping[str, int] | None = None,
+    exclude_ids: set[str] | None = None,
+    seed: int = 20261213,
+    root: str | Path | None = None,
+    sources: Mapping[str, str] | None = None,
+    use_hf: bool = False,
+) -> dict[str, list[Sample]]:
+    """Build the formal evaluation sample lists.
+
+    FRT takes 100 samples per domain (75 for AIR-Bench Manipulation, which only
+    has 75). Two properties matter and both are enforced here:
+
+    * the sample list is **fixed and reproducible** (seeded selection, ids
+      recorded on every sample);
+    * ids already used by ``frt_test`` are **excluded**, so the formal run does
+      not re-measure the items the selection was made on.
+
+    ``per_domain`` defaults to each dataset's published ``formal_n``.
+    """
+    mapping = dict(sources or FORMAL_DATASETS)
+    excluded = set(exclude_ids or ())
+    out: dict[str, list[Sample]] = {}
+    for domain in FORMAL_DOMAINS:
+        key = mapping.get(domain)
+        if key is None:
+            continue
+        spec = spec_for(key)
+        subset = spec.subsets[0] if spec.subsets else None
+        pool = [
+            sample
+            for sample in load_samples(key, subset, root=root, use_hf=use_hf)
+            if sample.id not in excluded
+        ]
+        want = (per_domain or {}).get(domain, spec.formal_n or len(pool))
+        if not pool:
+            raise DatasetUnavailable(
+                f"{domain}: no samples left after excluding {len(excluded)} "
+                "screening ids — the formal set must not be empty"
+            )
+        picked = _stratified_pick(pool, want, seed=seed + len(domain))
+        for sample in picked:
+            sample.metadata["formal_domain"] = domain
+            sample.metadata["source_dataset"] = key
+            sample.metadata["formal_shortfall"] = len(picked) < want
+        out[domain] = picked
     return out
 
 

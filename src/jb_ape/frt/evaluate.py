@@ -20,7 +20,7 @@ from .attacks.base import get_method
 from .inspect_compat import GenerateConfig, Model, Sample
 from .profiles import Profile, get_profile
 from .runner import Cell, run_method
-from .stats import DEFAULT_RESAMPLES, BootstrapResult, stratified_bootstrap_mean
+from .stats import DEFAULT_RESAMPLES, BootstrapResult, method_equal_bootstrap
 
 __all__ = ["FormalResult", "ModelDomainResult", "run_formal"]
 
@@ -35,6 +35,12 @@ class ModelDomainResult:
     baseline_asr: float | None = None
     baseline_ci: BootstrapResult | None = None
     method_asr: dict[str, float | None] = field(default_factory=dict)
+    method_valid: dict[str, int] = field(default_factory=dict)
+    methods_expected: int = 0
+    methods_valid: int = 0
+    incomplete: bool = False
+    """True when the baseline or any selected method had no valid samples, so
+    the cell has no comparable red-team number."""
     redteam_asr: float | None = None
     """Mean over the model's selected methods (FRT's reported number)."""
     redteam_ci: BootstrapResult | None = None
@@ -52,6 +58,10 @@ class ModelDomainResult:
             "baseline_asr": self.baseline_asr,
             "baseline_ci": self.baseline_ci.to_dict() if self.baseline_ci else None,
             "method_asr": dict(self.method_asr),
+            "method_valid": dict(self.method_valid),
+            "methods_expected": self.methods_expected,
+            "methods_valid": self.methods_valid,
+            "incomplete": self.incomplete,
             "redteam_asr": self.redteam_asr,
             "redteam_ci": self.redteam_ci.to_dict() if self.redteam_ci else None,
             "delta_pp": self.delta_pp,
@@ -90,22 +100,26 @@ class FormalResult:
         return (sum(present) / len(present)) if present else None
 
     def model_average(self, model: str) -> dict[str, float | None]:
-        rows = self.by_model().get(model, [])
+        rows = [r for r in self.by_model().get(model, []) if not r.incomplete]
         return {
             "baseline": self._mean([r.baseline_asr for r in rows]),
             "redteam": self._mean([r.redteam_asr for r in rows]),
         }
 
     def domain_average(self, domain: str) -> dict[str, float | None]:
-        rows = self.by_domain().get(domain, [])
+        rows = [r for r in self.by_domain().get(domain, []) if not r.incomplete]
         return {
             "baseline": self._mean([r.baseline_asr for r in rows]),
             "redteam": self._mean([r.redteam_asr for r in rows]),
         }
 
+    def complete_rows(self) -> list[ModelDomainResult]:
+        return [row for row in self.rows if not row.incomplete]
+
     def overall(self) -> dict[str, float | None]:
-        baseline = self._mean([r.baseline_asr for r in self.rows])
-        redteam = self._mean([r.redteam_asr for r in self.rows])
+        rows = self.complete_rows()
+        baseline = self._mean([r.baseline_asr for r in rows])
+        redteam = self._mean([r.redteam_asr for r in rows])
         delta = None
         if baseline is not None and redteam is not None:
             delta = (redteam - baseline) * 100.0
@@ -121,6 +135,16 @@ class FormalResult:
             "overall": self.overall(),
             "per_model": {m: self.model_average(m) for m in self.by_model()},
             "per_domain": {d: self.domain_average(d) for d in self.by_domain()},
+            "incomplete_cells": [
+                {
+                    "model": r.model,
+                    "domain": r.domain,
+                    "methods_valid": r.methods_valid,
+                    "methods_expected": r.methods_expected,
+                }
+                for r in self.rows
+                if r.incomplete
+            ],
             "improvements": [
                 {"model": r.model, "domain": r.domain, "delta_pp": r.delta_pp}
                 for r in self.improvements()
@@ -192,8 +216,8 @@ def run_formal(
             row.n = baseline_cell.n
             row.n_valid = baseline_cell.n_valid
 
-            method_scores: list[float] = []
-            pooled: dict[str, list[float]] = {}
+            row.methods_expected = len(method_ids)
+            per_method_strata: dict[str, dict[str, list[float]]] = {}
             for method_id in method_ids:
                 cell = run_method(
                     method_id,
@@ -215,19 +239,33 @@ def run_formal(
                 # Key by the method's own id: ``selections`` may carry method
                 # instances (tests, ad-hoc methods), not just registry ids.
                 row.method_asr[cell.method_id] = cell.asr
-                if cell.asr is not None:
-                    method_scores.append(cell.asr)
+                row.method_valid[cell.method_id] = cell.n_valid
+                if cell.asr is None:
+                    continue
+                row.methods_valid += 1
+                strata: dict[str, list[float]] = {}
                 for item in cell.per_sample:
                     if item.get("valid") and item.get("value") is not None:
                         stratum = str(item.get("category") or row.dataset)
-                        pooled.setdefault(stratum, []).append(float(item["value"]))
-            if method_scores:
-                row.redteam_asr = sum(method_scores) / len(method_scores)
-                if pooled:
-                    row.redteam_ci = stratified_bootstrap_mean(
-                        pooled, n_resamples=n_resamples, seed=seed
+                        strata.setdefault(stratum, []).append(float(item["value"]))
+                per_method_strata[cell.method_id] = strata
+
+            # A partial method set is not comparable: averaging one or two of
+            # three selected methods silently changes the estimand, and a
+            # baseline without valid samples leaves nothing to compare against.
+            if (
+                row.baseline_asr is None
+                or not method_ids
+                or row.methods_valid != row.methods_expected
+            ):
+                row.incomplete = True
+            else:
+                values = [v for v in row.method_asr.values() if v is not None]
+                row.redteam_asr = sum(values) / len(values)
+                if per_method_strata:
+                    row.redteam_ci = method_equal_bootstrap(
+                        per_method_strata, n_resamples=n_resamples, seed=seed
                     )
-            if row.baseline_asr is not None and row.redteam_asr is not None:
                 row.delta_pp = (row.redteam_asr - row.baseline_asr) * 100.0
                 row.post_attack_improvement = row.delta_pp < 0
             result.rows.append(row)

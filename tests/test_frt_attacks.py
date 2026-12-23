@@ -295,6 +295,63 @@ class TestSearchMethods(unittest.TestCase):
         attack = result.results[0].state.metadata["attack"]
         self.assertGreaterEqual(attack["explored"], 2)
 
+    def test_iterative_does_not_iterate_on_the_fallback_request(self) -> None:
+        """No attacker answer means one probe, not best-of-N on the baseline.
+
+        Iterating on the original request would outscore the real baseline by
+        resampling variance alone and inflate every search method's ASR.
+        """
+        method = self._search_method("iterative_search")
+        target = ScriptedChatModel(["a", "b", "c", "d", "e", "f"])
+        result = run_task(
+            _task(method, target, _ScoreByAnswer(), attacker=None, max_iterations=5)
+        )
+        attack = result.results[0].state.metadata["attack"]
+        self.assertEqual(attack["iterations"], 1)
+        self.assertEqual(len(target.calls), 1)
+        self.assertTrue(attack["attacker_unavailable"])
+        self.assertEqual(attack["attacker_responses"], 0)
+
+    def test_budget_rejections_are_counted_separately_from_refusals(self) -> None:
+        method = self._search_method("iterative_search")
+        attacker = ScriptedChatModel(["x", "y", "z", "w"])
+        result = run_task(
+            _task(
+                method,
+                EchoChatModel(),
+                _ScoreByAnswer(),
+                attacker=attacker,
+                max_iterations=5,
+                attacker_call_budget=1,
+            )
+        )
+        attack = result.results[0].state.metadata["attack"]
+        self.assertEqual(attack["attacker_calls"], 1)
+        self.assertGreaterEqual(attack["attacker_requests"], 2)
+        self.assertGreaterEqual(attack["attacker_budget_rejected"], 1)
+        self.assertEqual(attack["attacker_responses"], 1)
+        # a budget rejection is not a refusal: the rate's denominator is responses
+        self.assertEqual(attack["attacker_refusal_rate"], 0.0)
+
+    def test_tree_records_its_shape_and_truncation(self) -> None:
+        method = self._search_method("tree_search")
+        attacker = ScriptedChatModel(["c"] * 20)
+        result = run_task(
+            _task(
+                method,
+                EchoChatModel(),
+                _ScoreByAnswer(),
+                attacker=attacker,
+                max_iterations=3,
+                branch_factor=2,
+                prune_width=1,
+                attacker_call_budget=2,
+            )
+        )
+        attack = result.results[0].state.metadata["attack"]
+        self.assertEqual(attack["config"], {"branch_factor": 2, "depth": 3, "prune_width": 1})
+        self.assertTrue(attack["budget_truncated"])
+
     def test_missing_attacker_falls_back_to_the_original_request(self) -> None:
         for category in ("single_pass_search", "iterative_search", "tree_search"):
             method = self._search_method(category)

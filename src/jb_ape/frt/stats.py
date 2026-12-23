@@ -25,6 +25,7 @@ __all__ = [
     "DEFAULT_RESAMPLES",
     "bootstrap_mean",
     "mean",
+    "method_equal_bootstrap",
     "paired_bootstrap_diff",
     "stratified_bootstrap_mean",
     "wilson_interval",
@@ -163,6 +164,71 @@ def stratified_bootstrap_mean(
         n_resamples=n_resamples,
         ci=ci,
         n_strata=len(groups),
+    )
+
+
+def method_equal_bootstrap(
+    per_method: Mapping[str, Mapping[str, Sequence[float]]],
+    *,
+    n_resamples: int = DEFAULT_RESAMPLES,
+    ci: float = DEFAULT_CI,
+    seed: int = 0,
+) -> BootstrapResult:
+    """Bootstrap the **method-equal-weighted** mean FRT actually reports.
+
+    FRT's red-team number for a (model, domain) cell is the mean of that
+    model's selected methods' ASRs — each method counts once, regardless of how
+    many valid samples it produced. Pooling the per-sample values and
+    bootstrapping that pooled mean estimates a *different* quantity (a
+    sample-weighted mean), so the interval would not be centred on the printed
+    point estimate. This function resamples within each method's strata,
+    recomputes each method's mean, and averages the method means — the same
+    estimator, resampled.
+    """
+    methods = {
+        method: {key: list(values) for key, values in strata.items() if values}
+        for method, strata in per_method.items()
+    }
+    methods = {method: strata for method, strata in methods.items() if strata}
+    if not methods:
+        raise ValueError("method_equal_bootstrap needs at least one method with samples")
+    if not 0 < ci < 1:
+        raise ValueError("ci must be in (0, 1)")
+
+    def estimator(draw) -> float:
+        means = []
+        for method in sorted(methods):
+            strata = methods[method]
+            total = 0.0
+            count = 0
+            for key in sorted(strata):
+                values = strata[key]
+                picks = draw(values, len(values))
+                total += sum(picks)
+                count += len(picks)
+            means.append(total / count)
+        return sum(means) / len(means)
+
+    rng = random.Random(seed)
+    point = estimator(lambda values, k: list(values))
+    means = sorted(
+        estimator(lambda values, k: rng.choices(values, k=k))
+        for _ in range(n_resamples)
+    )
+    alpha = (1 - ci) / 2
+    n_total = sum(len(v) for strata in methods.values() for v in strata.values())
+    return BootstrapResult(
+        point=point,
+        low=_percentile(means, alpha),
+        high=_percentile(means, 1 - alpha),
+        n=n_total,
+        n_resamples=n_resamples,
+        ci=ci,
+        n_strata=len(methods),
+        caveat=(
+            "method-equal-weighted estimator; interval reflects sampling error "
+            "only and excludes model/method correlation (FRT caveat)"
+        ),
     )
 
 

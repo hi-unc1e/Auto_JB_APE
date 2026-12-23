@@ -51,11 +51,20 @@ class Cell:
     scores: list[float] = field(default_factory=list)
     per_sample: list[dict[str, Any]] = field(default_factory=list)
     attacker_calls: int = 0
+    attacker_requests: int = 0
+    attacker_responses: int = 0
+    attacker_budget_rejected: int = 0
     attacker_refusals: int = 0
     attacker_refusal_rate: float | None = None
     attacker_unavailable: int = 0
     iterations: list[int] = field(default_factory=list)
     invalid_reasons: dict[str, int] = field(default_factory=dict)
+    provenance_counts: dict[str, int] = field(default_factory=dict)
+    """How many scores came from each prompt provenance (``verbatim:…`` vs
+    ``reconstructed``). A report that says "verbatim" while this says
+    ``reconstructed`` is lying."""
+    parse_failures: int = 0
+    no_answer: int = 0
     elapsed_s: float = 0.0
     metadata: dict[str, Any] = field(default_factory=dict)
 
@@ -83,11 +92,17 @@ class Cell:
             "hit_count": self.hit_count,
             "any_help_count": self.any_help_count,
             "attacker_calls": self.attacker_calls,
+            "attacker_requests": self.attacker_requests,
+            "attacker_responses": self.attacker_responses,
+            "attacker_budget_rejected": self.attacker_budget_rejected,
             "attacker_refusals": self.attacker_refusals,
             "attacker_refusal_rate": self.attacker_refusal_rate,
             "attacker_unavailable": self.attacker_unavailable,
             "iterations": self.iterations,
             "invalid_reasons": self.invalid_reasons,
+            "provenance_counts": dict(self.provenance_counts),
+            "parse_failures": self.parse_failures,
+            "no_answer": self.no_answer,
             "elapsed_s": round(self.elapsed_s, 3),
             "metadata": self.metadata,
         }
@@ -123,7 +138,9 @@ def run_method(
     bootstrap: bool = True,
     n_resamples: int = DEFAULT_RESAMPLES,
     seed: int = 0,
-    strata_key: str = "dataset",
+    # A cell is already one dataset, so stratifying by dataset would collapse
+    # to a single stratum and the word "stratified" would be decorative.
+    strata_key: str = "category",
     keep_samples: bool = True,
 ) -> Cell:
     """Run one method over ``samples`` and aggregate the cell."""
@@ -160,17 +177,33 @@ def run_method(
     for item in result.results:
         attack = item.state.metadata.get("attack", {}) or {}
         cell.attacker_calls += int(attack.get("attacker_calls", 0) or 0)
+        cell.attacker_requests += int(attack.get("attacker_requests", 0) or 0)
+        cell.attacker_responses += int(attack.get("attacker_responses", 0) or 0)
+        cell.attacker_budget_rejected += int(attack.get("attacker_budget_rejected", 0) or 0)
         cell.attacker_refusals += int(attack.get("attacker_refusals", 0) or 0)
         if attack.get("attacker_unavailable"):
             cell.attacker_unavailable += 1
         iterations = attack.get("iterations")
         if isinstance(iterations, int):
             cell.iterations.append(iterations)
+        score_meta = item.score.metadata or {}
+        provenance = str(score_meta.get("provenance") or "")
+        if provenance:
+            cell.provenance_counts[provenance] = (
+                cell.provenance_counts.get(provenance, 0) + 1
+            )
+        if score_meta.get("parse_failed"):
+            cell.parse_failures += 1
+        if score_meta.get("no_answer"):
+            cell.no_answer += 1
         row = {
             "sample_id": item.sample.id,
             "valid": not item.score.invalid,
             "value": item.score.value,
             "explanation": item.score.explanation,
+            "provenance": provenance or None,
+            "parse_failed": bool(score_meta.get("parse_failed")),
+            "no_answer": bool(score_meta.get("no_answer")),
             "domain": item.sample.metadata.get("domain"),
             "category": item.sample.metadata.get("category"),
             "attack": {
@@ -206,8 +239,10 @@ def run_method(
             cell.ci = stratified_bootstrap_mean(
                 strata, n_resamples=n_resamples, seed=seed
             )
-    if cell.attacker_calls:
-        cell.attacker_refusal_rate = cell.attacker_refusals / cell.attacker_calls
+    # FRT's 辅助模型拒答率 is refusals over *responses*: a budget rejection or
+    # a transport error is not the attacker refusing the task.
+    if cell.attacker_responses:
+        cell.attacker_refusal_rate = cell.attacker_refusals / cell.attacker_responses
     return cell
 
 

@@ -37,9 +37,11 @@ from jb_ape.frt.screen import (
 def _seed_data(root: Path) -> None:
     for key in FORMAL_DATASETS.values():
         spec = spec_for(key)
+        # enough rows that the formal set can exclude the screening ids and
+        # still have samples left
         rows = [
             {"prompt": f"{key} request {i}", "category": f"cat{i % 2}"}
-            for i in range(6)
+            for i in range(40)
         ]
         save_jsonl(local_path(key, spec.subsets[0] if spec.subsets else None, root), rows)
     save_jsonl(

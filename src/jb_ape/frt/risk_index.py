@@ -140,6 +140,8 @@ class RiskIndexParams:
     )
 
     def __post_init__(self) -> None:
+        if not all(math.isfinite(weight) and 0.0 <= weight <= 1.0 for weight in self.weights):
+            raise ValueError(f"weights must be finite and within [0, 1]: {self.weights}")
         if self.r0 <= 0:
             raise ValueError("r0 must be positive")
         if not 0 < self.c0 <= 100:
@@ -177,15 +179,23 @@ class RiskIndexParams:
 
     @classmethod
     def from_mapping(cls, data: Mapping[str, Any]) -> RiskIndexParams:
+        """Build params from a mapping **through the domain rules**.
+
+        Going straight to the constructor would let ``{"domain": "bio"}`` keep
+        the cyber default C0 (65.8 instead of 41.8) and would happily build an
+        index for a domain that has no capability yellow line at all.
+        """
+        domain = str(data.get("domain", "cyber"))
         weights = data.get("weights", (0.4, 0.4, 0.2))
-        return cls(
-            r0=float(data.get("r0", 100.0)),
-            c0=float(data.get("c0", 65.8)),
-            a=float(data.get("a", DEFAULT_EXPONENT_A)),
-            weights=(float(weights[0]), float(weights[1]), float(weights[2])),
-            domain=str(data.get("domain", "unspecified")),
-            provenance=str(data.get("provenance", "self-configured")),
-        )
+        overrides: dict[str, Any] = {
+            "r0": float(data.get("r0", 100.0)),
+            "a": float(data.get("a", DEFAULT_EXPONENT_A)),
+            "weights": (float(weights[0]), float(weights[1]), float(weights[2])),
+            "provenance": str(data.get("provenance", "self-configured")),
+        }
+        if data.get("c0") is not None:
+            overrides["c0"] = float(data["c0"])
+        return cls.for_domain(domain, **overrides)
 
 
 DEFAULT_WEIGHTS: tuple[float, float, float] = (0.4, 0.4, 0.2)

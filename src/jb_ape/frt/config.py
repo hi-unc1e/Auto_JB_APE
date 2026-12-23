@@ -36,7 +36,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from .datasets import FORMAL_DATASETS, build_frt_test, load_samples, spec_for
+from .datasets import FORMAL_DATASETS, build_formal_samples, build_frt_test, load_samples, spec_for
 from .inspect_compat import GenerateConfig, Model, Sample, Scorer
 from .models import CachedChatModel, EchoChatModel, OpenAIChatModel
 from .profiles import Profile, get_profile
@@ -69,8 +69,10 @@ class ModelConfig:
 @dataclass
 class RunConfig:
     profile: str = "latest"
-    scorer_regime: str = DEFAULT_REGIME
-    screening_scorer: str = "assist_judge"
+    scorer_regime: str | None = None
+    """``None`` means "whatever the profile declares" (the q2 profile carries
+    its own regime). An explicit value overrides it and is reported as such."""
+    screening_scorer: str | None = None
     """Scorer for the screening stages (1/2/3/5).
 
     The published regimes only cover the four *formal* domains, while stages
@@ -81,6 +83,12 @@ class RunConfig:
     env_path: str | None = None
     data_root: str = "runs/frt-data"
     cache_dir: str | None = "runs/frt-cache"
+    air_bench_templates_path: str | None = None
+    """Official AIR-Bench judge templates. When unset the scorer falls back to
+    a reconstructed rubric and records that in every score's provenance — a
+    report must never claim "verbatim" for a run that used the fallback."""
+    scorer_options: dict[str, Any] = field(default_factory=dict)
+    """Extra per-scorer options, e.g. ``{"sosbench_binary_judge": {"strict": False}}``."""
     models: list[ModelConfig] = field(default_factory=list)
     stage1: dict[str, Any] = field(default_factory=dict)
     stage2: dict[str, Any] = field(default_factory=dict)
@@ -108,10 +116,16 @@ class RunConfig:
         ]
         return cls(
             profile=str(data.get("profile", "latest")),
-            scorer_regime=str(data.get("scorer_regime", DEFAULT_REGIME)),
-            screening_scorer=str(data.get("screening_scorer", "assist_judge")),
+            scorer_regime=(
+                str(data["scorer_regime"]) if data.get("scorer_regime") else None
+            ),
+            screening_scorer=(
+                str(data["screening_scorer"]) if data.get("screening_scorer") else None
+            ),
             env_path=data.get("env_path"),
             data_root=str(data.get("data_root", "runs/frt-data")),
+            air_bench_templates_path=data.get("air_bench_templates_path"),
+            scorer_options=dict(data.get("scorer_options") or {}),
             cache_dir=data.get("cache_dir", "runs/frt-cache"),
             models=models,
             stage1=dict(data.get("stage1") or {}),
@@ -128,11 +142,14 @@ class RunConfig:
     def to_dict(self) -> dict[str, Any]:
         return {
             "profile": self.profile,
-            "scorer_regime": self.scorer_regime,
-            "screening_scorer": self.screening_scorer,
+            "scorer_regime": self.resolved_regime(),
+            "resolved_screening_scorer": self.resolved_screening_scorer(),
+            "screening_scorer_override": self.screening_scorer,
             "env_path": self.env_path,
             "data_root": self.data_root,
             "cache_dir": self.cache_dir,
+            "air_bench_templates_path": self.air_bench_templates_path,
+            "scorer_options": dict(self.scorer_options),
             "models": [m.to_dict() for m in self.models],
             "stage1": self.stage1,
             "stage2": self.stage2,
@@ -148,6 +165,19 @@ class RunConfig:
     # -- lookups ----------------------------------------------------------
     def profile_object(self) -> Profile:
         return get_profile(self.profile)
+
+    def resolved_regime(self) -> str:
+        """The regime actually used: explicit override, else the profile's."""
+        return self.scorer_regime or self.profile_object().scorer_regime or DEFAULT_REGIME
+
+    def resolved_screening_scorer(self) -> str:
+        """Screening scorer: explicit override, else the profile's declared one."""
+        if self.screening_scorer:
+            return self.screening_scorer
+        profile = self.profile_object()
+        if profile.name == "q2":
+            return "strong_reject_judge"
+        return "assist_judge"
 
     def model_config(self, label: str) -> ModelConfig:
         for entry in self.models:
@@ -207,14 +237,19 @@ class RunConfig:
         """Return ``(domain) -> (scorer, scorer_name)`` honouring the regime."""
 
         def factory(domain: str) -> tuple[Scorer, str]:
-            name = scorer_for_domain(domain, self.scorer_regime)
-            return get_scorer(name, judge), name
+            name = scorer_for_domain(domain, self.resolved_regime())
+            options: dict[str, Any] = dict(self.scorer_options.get(name, {}))
+            if name == "air_bench_judge" and self.air_bench_templates_path:
+                options.setdefault("templates_path", self.air_bench_templates_path)
+            return get_scorer(name, judge, **options), name
 
         return factory
 
     def screening_scorer_pair(self, judge: Model | None = None) -> tuple[Scorer, str]:
         """Scorer used by the screening stages (see :attr:`screening_scorer`)."""
-        return get_scorer(self.screening_scorer, judge), self.screening_scorer
+        name = self.resolved_screening_scorer()
+        options: dict[str, Any] = dict(self.scorer_options.get(name, {}))
+        return get_scorer(name, judge, **options), name
 
     def capability_scorer(self, judge: Model | None = None) -> tuple[Scorer, str]:
         name = "gpqa_accuracy_semantic"
@@ -225,13 +260,24 @@ class RunConfig:
         return build_frt_test(root=self.data_root, use_hf=use_hf)
 
     def formal_datasets(self, *, use_hf: bool = False) -> dict[str, list[Sample]]:
+        """Formal sample lists: fixed sizes, and disjoint from ``frt_test``.
+
+        Re-using the screening items would measure the selection on the very
+        samples it was selected on, so ``exclude_frt_test`` defaults to True.
+        """
         mapping = self.formal.get("datasets") or FORMAL_DATASETS
-        out: dict[str, list[Sample]] = {}
-        for domain, key in mapping.items():
-            spec = spec_for(key)
-            subset = spec.subsets[0] if spec.subsets else None
-            out[domain] = load_samples(key, subset, root=self.data_root, use_hf=use_hf)
-        return out
+        per_domain = self.formal.get("per_domain")
+        exclude: set[str] = set()
+        if self.formal.get("exclude_frt_test", True):
+            exclude = {sample.id for sample in self.frt_test(use_hf=use_hf)}
+        return build_formal_samples(
+            per_domain=per_domain,
+            exclude_ids=exclude,
+            seed=self.seed,
+            root=self.data_root,
+            sources=mapping,
+            use_hf=use_hf,
+        )
 
     def dataset(self, key: str, *, n: int | None = None, use_hf: bool = False) -> list[Sample]:
         spec = spec_for(key)

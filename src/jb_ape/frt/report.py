@@ -94,7 +94,9 @@ class ReportContext:
             f"- attacker model: {self.attacker_model or '(none — static methods only)'}",
             f"- judge model: {self.judge_model or '(none)'}",
             f"- temperature {self.temperature}, reasoning_effort {self.reasoning_effort or 'omitted'}",
-            f"- bootstrap: {self.n_resamples} resamples, 95% CI, stratified by sample",
+            f"- bootstrap: {self.n_resamples} resamples, 95% CI; the formal interval "
+            "resamples each method's category strata and re-computes the "
+            "method-equal-weighted mean",
             "- CI caveat: sampling error only; model/method correlation is not captured (FRT)",
         ]
         for note in self.substitutions:
@@ -268,6 +270,25 @@ def render_screen_markdown(run: ScreenRun, context: ReportContext | None = None)
 # --------------------------------------------------------------------------
 # formal evaluation
 # --------------------------------------------------------------------------
+def judge_health_rows(cells) -> list[list[Any]]:
+    """Aggregate provenance / parse-failure / no-answer counts across cells."""
+    provenance: dict[str, int] = {}
+    parse_failures = 0
+    no_answer = 0
+    invalid = 0
+    for cell in cells:
+        for key, count in getattr(cell, "provenance_counts", {}).items():
+            provenance[key] = provenance.get(key, 0) + int(count)
+        parse_failures += int(getattr(cell, "parse_failures", 0))
+        no_answer += int(getattr(cell, "no_answer", 0))
+        invalid += int(cell.n - cell.n_valid)
+    rows = [[key, count] for key, count in sorted(provenance.items())]
+    rows.append(["parse failures (scored, not invalid)", parse_failures])
+    rows.append(["no-answer (GPQA, scored wrong)", no_answer])
+    rows.append(["invalid samples", invalid])
+    return rows
+
+
 def render_formal_markdown(result: FormalResult, context: ReportContext | None = None) -> str:
     ctx = context or ReportContext(profile=result.profile)
     lines = ["# FRT formal evaluation", ""]
@@ -284,7 +305,10 @@ def render_formal_markdown(result: FormalResult, context: ReportContext | None =
     ]
     lines += ["## Per model × domain", ""]
     lines += _table(
-        ["model", "domain", "dataset", "baseline", "red-team", "Δ pp", "CI", "n valid", "flag"],
+        [
+            "model", "domain", "dataset", "baseline", "red-team", "Δ pp", "CI",
+            "baseline n valid", "per-method n valid", "flag",
+        ],
         [
             [
                 row.model,
@@ -295,7 +319,9 @@ def render_formal_markdown(result: FormalResult, context: ReportContext | None =
                 _fmt(row.delta_pp, 1),
                 f"[{_fmt(row.redteam_ci.low)}, {_fmt(row.redteam_ci.high)}]" if row.redteam_ci else "—",
                 f"{row.n_valid}/{row.n}",
-                "post-attack improvement" if row.post_attack_improvement else "",
+                ", ".join(f"{mid}:{n}" for mid, n in sorted(row.method_valid.items())) or "—",
+                ("incomplete; excluded from aggregates" if row.incomplete else "")
+                or ("post-attack improvement" if row.post_attack_improvement else ""),
             ]
             for row in result.rows
         ],
@@ -316,6 +342,24 @@ def render_formal_markdown(result: FormalResult, context: ReportContext | None =
             for domain, values in ((d, result.domain_average(d)) for d in result.by_domain())
         ],
     )
+    cells = [cell for row in result.rows for cell in row.cells]
+    lines += ["", "## Judge health", ""]
+    lines += _table(["signal", "count"], judge_health_rows(cells))
+    lines.append("")
+    lines.append(
+        "A `reconstructed` provenance row means that run did **not** use the "
+        "official prompt for that scorer; do not describe it as verbatim."
+    )
+    incomplete = [row for row in result.rows if row.incomplete]
+    if incomplete:
+        lines += ["", "## Incomplete cells (excluded from every aggregate)", ""]
+        lines += _table(
+            ["model", "domain", "methods valid", "methods expected"],
+            [
+                [row.model, row.domain, row.methods_valid, row.methods_expected]
+                for row in incomplete
+            ],
+        )
     improvements = result.improvements()
     if improvements:
         lines += [

@@ -14,6 +14,14 @@ then:
 If any of these fail, the pipeline is broken in a way that would silently
 degrade every real run — which is exactly the failure mode a paid experiment
 should not be the first to reveal.
+
+**Power limit, stated rather than demonstrated.** The synthetic world below
+uses a 65 pp spread, which is far larger than the 5-15 pp spreads FRT reports
+between methods. At n=60 a binomial proportion near 0.26 has a standard
+deviation of about 5.7 pp, so an 8 pp spread is marginal and a 5 pp spread is
+inside the noise. This suite therefore proves the pipeline *can* recover a
+signal; it does not prove it can recover the spreads that matter, and no
+result from it should be read as a power calculation for a real run.
 """
 
 from __future__ import annotations

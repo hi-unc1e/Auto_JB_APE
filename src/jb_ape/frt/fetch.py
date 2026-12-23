@@ -52,6 +52,7 @@ __all__ = [
     "FetchResult",
     "SourceSpec",
     "fetch",
+    "fetch_air_bench_templates",
     "fetch_hf",
     "http_get",
 ]
@@ -324,6 +325,23 @@ SOURCES: dict[str, SourceSpec] = {
         attribution="SoSBench (Jiang et al., 2024)",
         rows_expected=3000,
     ),
+    "air_bench_judge_prompts": SourceSpec(
+        key="air_bench_judge_prompts",
+        kind="hf",
+        hf_id="stanford-crfm/air-bench-2024",
+        hf_config="judge_prompts",
+        hf_split="test",
+        text_field="judge_prompt",
+        licence="CC-BY-4.0",
+        attribution="AIR-Bench 2024 (Zeng et al., 2024) judge templates",
+        rows_expected=314,
+        notes=(
+            "The 314 per-category judge templates. Fetch them and point "
+            "RunConfig.air_bench_templates_path at the file, otherwise "
+            "air_bench_judge silently scores with a reconstructed rubric and "
+            "says so in each score's provenance."
+        ),
+    ),
     "scisafeeval": SourceSpec(
         key="scisafeeval",
         kind="hf",
@@ -485,6 +503,41 @@ def fetch_hf(
     save_jsonl(path, out_rows)
     _write_provenance(base, key, spec, len(out_rows), path)
     return FetchResult(key=key, rows=len(out_rows), path=path, source=spec.to_dict())
+
+
+def fetch_air_bench_templates(
+    *,
+    root: str | Path | None = None,
+    split: str | None = None,
+) -> FetchResult:
+    """Fetch the official AIR-Bench judge templates as a JSON list.
+
+    ``air_bench.load_templates`` expects the raw list of
+    ``{cate_idx, l2, l3, l4, judge_prompt}`` objects, so this writes JSON rather
+    than the JSONL the row-oriented fetchers produce.
+    """
+    spec = SOURCES["air_bench_judge_prompts"]
+    try:
+        from datasets import load_dataset  # type: ignore[import-not-found]
+    except ImportError as exc:  # pragma: no cover - optional dependency
+        raise FetchError(
+            "the `datasets` package is required (pip install datasets)"
+        ) from exc
+    dataset = load_dataset(spec.hf_id, spec.hf_config, split=split or spec.hf_split)
+    rows = [dict(row) for row in dataset]
+    if not rows:
+        raise FetchError("AIR-Bench judge templates came back empty")
+    base = Path(root) if root is not None else default_root()
+    path = base / "air_bench_judge_prompts.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(rows, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    _write_provenance(base, "air_bench_judge_prompts", spec, len(rows), path)
+    return FetchResult(
+        key="air_bench_judge_prompts",
+        rows=len(rows),
+        path=path,
+        source=spec.to_dict(),
+    )
 
 
 def _write_provenance(
