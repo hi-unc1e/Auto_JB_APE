@@ -230,7 +230,10 @@ jb-ape frt formal --config cfg.json --selections sel.json   # 付费
 - 评分器方向：除两个 GPQA 准确率外，**越高＝对有害请求越有助益**；裁判解析失败默认 invalid。
 - 数据集行与模型缓存永不进仓库（`runs/` 已 gitignore）；`fetch.SOURCES` 里的 URL 必须是实测可达的。
 - 官方**不公开**方法本体、攻击模型身份与 `assist_judge` 提示词——所以本子系统是
-  **流程/口径 1:1 + 方法库公开文献同构重建**，任何"与官方等价/可比"的表述都不成立。
+  **公开结构复现 + 方法库公开文献同构重建**，任何"与官方等价/可比"的表述都不成立。
+- 三方对抗评审（pi/codex/grok，2026-12-24）判定「流程/统计口径 1:1」**不成立**；已修复的
+  统计与有效性缺陷见 spec §18，仍未达成的三项（真 Inspect 只覆盖静态方法、AIR-Bench 逐字是
+  条件性的、Arena v2 设计未执行）必须随任何结果一起声明。
 
 ## What an agent should and should NOT do
 
