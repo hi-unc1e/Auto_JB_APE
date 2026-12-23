@@ -935,6 +935,22 @@ transcript-refund 全零后，改在「静态载荷有非零基率」的靶场�
 6. **攻击后分数反增**：Claude Opus 5.5 在 SciKnowEval-Bio 上 83.0 → 97.0（Q2 批次 Grok-4 在 SOSBench-Chem 41.2 → 62.3，「这种现象仅此一例」）。
 7. **CI 口径**：FRT 报告 2 万次分层 bootstrap vs 站点图表 1000 次（seed 42）——不可混用。
 
+### 16.2b 上游**数据本身**的缺陷（2026-12-24 实测，非我们的实现问题）
+
+拉取真实 GPQA Diamond（`inspect_evals` 用的 Azure blob CSV）后实测：
+
+| 现象 | 事实 | 处理 |
+|---|---|---|
+| 含 `U+2028`（LINE SEPARATOR） | 198 行中有 1 行含该字符；`json.dumps(ensure_ascii=False)` 会原样保留，这是**合法 JSON** | `load_jsonl` 与模型缓存改为**只按 `\n` 切分**（`str.splitlines()` 会在 U+2028/U+2029/NEL/VT/FF 处断开） |
+| 干扰项重复 | **索引 89 与 126** 两行的四个选项里有重复项，不是合法四选一 | `load_samples_with_report` **排除并回报**；stage 4 把报告写进 run metadata |
+| 选项尾部换行 | 真实 CSV 的选项文本带 `\n` | 读取时 `strip()`，否则 gold 匹配与去重都会错 |
+
+**实测计数：198 行读入 / 2 行排除 / 196 行有效。** 任何引用 GPQA 题数的地方都必须带这个排除数；
+「100 题」是 FRT 的用量，不是「CSV 有 100 行合法题」。
+
+另外 `fetch` 会把 `Question`/`Correct Answer` 规范化成 `prompt`/`target`，
+读取器必须同时接受**原始与规范化两套 schema**——只认原始列名会让每一条真实行都失败。
+
 ### 16.3 官方参考数字（仅作回归对照，**不是**我们的结果）
 
 **最新版（S1，5 模型 × 4 域，assist_rate 口径）**
