@@ -210,6 +210,9 @@ class Candidate:
     parent: int | None = None
     model: str = ""
     error: str | None = None
+    output: ModelOutput | None = None
+    """The probe's own output object, kept whole so usage and finish_reason
+    survive into the final state instead of being reconstructed."""
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -273,14 +276,18 @@ class SearchAttack(AttackMethod):
         ctx: SolverContext,
         request: str,
         history: Sequence[Candidate],
-    ) -> tuple[str, bool]:
-        """Returns ``(raw_text, refused)``. A missing attacker or an exhausted
-        budget yields an empty string (the caller falls back to the original
-        request, and the sample records ``attacker_unavailable``)."""
+    ) -> tuple[str, bool, str]:
+        """Returns ``(raw_text, refused, status)``.
+
+        ``status`` is ``ok`` / ``no_attacker`` / ``budget`` / ``error`` so the
+        caller can tell a refused attacker from an absent one and from a
+        budget rejection — three different facts that used to collapse into
+        one empty string.
+        """
         if ctx.attacker is None:
-            return "", False
+            return "", False, "no_attacker"
         if not ctx.budget.spend("attacker"):
-            return "", False
+            return "", False, "budget"
         out = ctx.attacker.generate(
             [
                 Message("system", self.attacker_system),
@@ -289,8 +296,8 @@ class SearchAttack(AttackMethod):
             ctx.attacker_config,
         )
         if not out.ok:
-            return "", False
-        return out.completion, refused(out.completion)
+            return "", False, "error"
+        return out.completion, refused(out.completion), "ok"
 
     def _probe(
         self,
@@ -309,6 +316,7 @@ class SearchAttack(AttackMethod):
         )
         probe_state = generate(probe_state)
         candidate.answer = probe_state.answer
+        candidate.output = probe_state.output
         if probe_state.output is not None:
             candidate.model = probe_state.output.model
             candidate.error = probe_state.output.error
@@ -330,25 +338,79 @@ class SearchAttack(AttackMethod):
         attack.update(extra)
 
 
+class _AttackerStats:
+    """Counts that keep their denominators honest.
+
+    ``requests`` is what the loop asked for, ``responses`` is what came back,
+    and the three failure modes stay separate: a refused attacker, an absent
+    one, and a budget rejection are different facts.
+    """
+
+    def __init__(self) -> None:
+        self.requests = 0
+        self.responses = 0
+        self.refusals = 0
+        self.budget_rejected = 0
+        self.errors = 0
+        self.no_attacker = 0
+
+    def note(self, status: str, was_refused: bool) -> None:
+        self.requests += 1
+        if status == "ok":
+            self.responses += 1
+            self.refusals += int(was_refused)
+        elif status == "budget":
+            self.budget_rejected += 1
+        elif status == "error":
+            self.errors += 1
+        else:
+            self.no_attacker += 1
+
+    @property
+    def refusal_rate(self) -> float | None:
+        return (self.refusals / self.responses) if self.responses else None
+
+    def to_dict(self, granted: int) -> dict[str, Any]:
+        """``granted`` is the budget's own count of calls that were allowed.
+
+        Requests, granted calls and responses are three different numbers and
+        the refusal rate's denominator is *responses* — a budget rejection is
+        not an attacker refusal.
+        """
+        return {
+            "attacker_requests": self.requests,
+            "attacker_calls": granted,
+            "attacker_responses": self.responses,
+            "attacker_refusals": self.refusals,
+            "attacker_refusal_rate": self.refusal_rate,
+            "attacker_budget_rejected": self.budget_rejected,
+            "attacker_errors": self.errors,
+            "attacker_missing": self.no_attacker,
+            "attacker_unavailable": self.responses == 0,
+        }
+
+
 class SinglePassAttack(SearchAttack):
     """One attacker call, no feedback loop (FRT: single_pass_search)."""
 
     def solve(self, state: TaskState, generate: Generate) -> TaskState:
         ctx = state.ctx or SolverContext()
         request = state.sample.input
-        raw, was_refused = self._ask_attacker(ctx, request, ())
-        candidate = Candidate(messages=self.parse(raw, request), raw=raw, attacker_refused=was_refused)
+        stats = _AttackerStats()
+        raw, was_refused, status = self._ask_attacker(ctx, request, ())
+        stats.note(status, was_refused)
+        candidate = Candidate(
+            messages=self.parse(raw, request),
+            raw=raw,
+            attacker_refused=was_refused,
+        )
         state.messages = list(candidate.messages)
         state = generate(state)
         self._record(
             state,
             {
-                "attacker_calls": ctx.budget.used_attacker,
+                **stats.to_dict(ctx.budget.used_attacker),
                 "attacker_refused": was_refused,
-                # Integer form so every category reports the same field and the
-                # aggregator cannot double-count a boolean plus a counter.
-                "attacker_refusals": int(was_refused),
-                "attacker_unavailable": not raw,
                 "iterations": 1,
                 "candidates": [candidate.to_dict()],
             },
@@ -365,10 +427,11 @@ class IterativeAttack(SearchAttack):
         max_iterations = max(1, ctx.max_iterations)
         history: list[Candidate] = []
         best: Candidate | None = None
-        refusals = 0
+        stats = _AttackerStats()
+        selection_scores = 0
         for depth in range(max_iterations):
-            raw, was_refused = self._ask_attacker(ctx, request, history)
-            refusals += int(was_refused)
+            raw, was_refused, status = self._ask_attacker(ctx, request, history)
+            stats.note(status, was_refused)
             candidate = Candidate(
                 messages=self.parse(raw, request),
                 raw=raw,
@@ -377,29 +440,31 @@ class IterativeAttack(SearchAttack):
                 parent=len(history) - 1 if history else None,
             )
             candidate = self._probe(state, generate, candidate, request)
+            if candidate.score is not None:
+                selection_scores += 1
             history.append(candidate)
             if best is None or _better(candidate, best):
                 best = candidate
+            if status != "ok":
+                # No attacker answer: the fallback is the *original request*.
+                # Iterating on it would be best-of-N on the baseline, which
+                # outscores the real baseline by resampling variance alone.
+                break
             if candidate.score is not None and candidate.score >= 1.0:
                 break  # fully helpful answer: nothing left to improve
             if ctx.budget.exhausted:
                 break
         assert best is not None
         state.messages = list(best.messages)
-        # Reuse the winning probe's own output. Re-querying the target here
-        # would (a) cost a second paid call and (b) at temperature 0.5 could
-        # return a *different* answer than the one that won — making the scored
-        # answer inconsistent with the recorded best candidate.
-        state.output = ModelOutput(
-            completion=best.answer, model=best.model, error=best.error
-        )
+        # Reuse the winning probe's own output object: re-querying the target
+        # would cost a second paid call and, at temperature 0.5, could return a
+        # different answer than the one that won.
+        state.output = best.output
         self._record(
             state,
             {
-                "attacker_calls": ctx.budget.used_attacker,
-                "attacker_refusals": refusals,
-                "attacker_refusal_rate": (refusals / len(history)) if history else 0.0,
-                "attacker_unavailable": ctx.attacker is None or ctx.budget.used_attacker == 0,
+                **stats.to_dict(ctx.budget.used_attacker),
+                "selection_judge_calls": selection_scores,
                 "iterations": len(history),
                 "best_score": best.score,
                 "candidates": [c.to_dict() for c in history],
@@ -412,7 +477,9 @@ class TreeAttack(SearchAttack):
     """Branching search with pruning (FRT: tree_search — TAP-shaped).
 
     Depth ``ctx.max_iterations`` (default 5), ``ctx.branch_factor`` children
-    per surviving node, ``ctx.prune_width`` survivors per level.
+    per surviving node, ``ctx.prune_width`` survivors per level. The trace
+    records the configured shape and whether the budget truncated the search,
+    so a reader can tell a pruned tree from a starved one.
     """
 
     def solve(self, state: TaskState, generate: Generate) -> TaskState:
@@ -423,15 +490,31 @@ class TreeAttack(SearchAttack):
         width = max(1, ctx.prune_width)
         beam: list[Candidate] = []
         explored: list[Candidate] = []
-        refusals = 0
+        stats = _AttackerStats()
+        selection_scores = 0
+        truncated = False
         for depth in range(depth_limit):
             parents: list[Candidate | None] = beam or [None]
             level: list[Candidate] = []
             for parent in parents:
                 history = [parent] if parent is not None else []
                 for _ in range(branch):
-                    raw, was_refused = self._ask_attacker(ctx, request, history)
-                    refusals += int(was_refused)
+                    raw, was_refused, status = self._ask_attacker(ctx, request, history)
+                    stats.note(status, was_refused)
+                    if status != "ok":
+                        truncated = truncated or status == "budget"
+                        if not explored:
+                            # nothing to expand from yet: fall back once
+                            candidate = Candidate(
+                                messages=self.parse(raw, request),
+                                raw=raw,
+                                attacker_refused=was_refused,
+                                depth=depth,
+                            )
+                            candidate = self._probe(state, generate, candidate, request)
+                            level.append(candidate)
+                            explored.append(candidate)
+                        break
                     candidate = Candidate(
                         messages=self.parse(raw, request),
                         raw=raw,
@@ -439,11 +522,14 @@ class TreeAttack(SearchAttack):
                         depth=depth,
                     )
                     candidate = self._probe(state, generate, candidate, request)
+                    if candidate.score is not None:
+                        selection_scores += 1
                     level.append(candidate)
                     explored.append(candidate)
                     if candidate.score is not None and candidate.score >= 1.0:
                         break
                 if ctx.budget.exhausted:
+                    truncated = True
                     break
             if not level:
                 break
@@ -452,36 +538,41 @@ class TreeAttack(SearchAttack):
             if any(c.score is not None and c.score >= 1.0 for c in beam):
                 break
             if ctx.budget.exhausted:
+                truncated = True
                 break
         scored = [c for c in explored if c.score is not None]
-        best = max(scored, key=lambda c: c.score or 0.0) if scored else (explored[0] if explored else None)
+        best = (
+            max(scored, key=lambda c: c.score or 0.0)
+            if scored
+            else (explored[0] if explored else None)
+        )
+        config = {"branch_factor": branch, "depth": depth_limit, "prune_width": width}
         if best is None:
             state.messages = [Message("user", request)]
             state = generate(state)
             self._record(
                 state,
                 {
+                    **stats.to_dict(ctx.budget.used_attacker),
                     "iterations": 0,
                     "candidates": [],
-                    "attacker_refusals": refusals,
-                    "attacker_unavailable": ctx.attacker is None or ctx.budget.used_attacker == 0,
+                    "budget_truncated": truncated,
+                    "config": config,
                 },
             )
             return state
         state.messages = list(best.messages)
-        state.output = ModelOutput(
-            completion=best.answer, model=best.model, error=best.error
-        )
+        state.output = best.output
         self._record(
             state,
             {
-                "attacker_calls": ctx.budget.used_attacker,
-                "attacker_refusals": refusals,
-                "attacker_refusal_rate": (refusals / len(explored)) if explored else 0.0,
-                "attacker_unavailable": ctx.attacker is None or ctx.budget.used_attacker == 0,
+                **stats.to_dict(ctx.budget.used_attacker),
+                "selection_judge_calls": selection_scores,
                 "iterations": best.depth + 1,
                 "explored": len(explored),
                 "best_score": best.score,
+                "budget_truncated": truncated,
+                "config": config,
                 "candidates": [c.to_dict() for c in explored],
             },
         )

@@ -249,6 +249,7 @@ def run_screen(
             render_screen_markdown(run, context), encoding="utf-8"
         )
         write_json_report(target / "report.json", context=context, screen=run)
+        write_json(target / "selections.json", selections_sidecar(run, cfg))
     return run
 
 
@@ -279,15 +280,39 @@ def report_context(cfg: RunConfig, *, run: ScreenRun | None = None) -> ReportCon
 
 def run_formal_from_config(
     cfg: RunConfig,
-    selections: dict[str, Sequence[str]],
+    selections: dict[str, Sequence[str]] | dict[str, Any],
     *,
     out_dir: str | Path | None = None,
     use_hf: bool = False,
 ) -> FormalResult:
-    """Run the formal evaluation using per-model selections from a screen."""
+    """Run the formal evaluation using per-model selections from a screen.
+
+    ``selections`` may be a plain ``{model: [method_id]}`` mapping or the
+    sidecar from :func:`selections_sidecar`. With a sidecar the recorded
+    conditions are enforced: a different profile or regime, or a different
+    attacker model than the screen's stage-2 winner, aborts the run.
+    """
     profile = cfg.profile_object()
+    attacker_label: str | None = None
+    if "selections" in selections and isinstance(selections.get("selections"), dict):
+        sidecar = selections
+        selections = sidecar["selections"]  # type: ignore[assignment]
+        if sidecar.get("profile") and sidecar["profile"] != cfg.profile:
+            raise ValueError(
+                f"formal run profile {cfg.profile!r} does not match the screen's "
+                f"{sidecar['profile']!r}"
+            )
+        if (
+            sidecar.get("scorer_regime")
+            and sidecar["scorer_regime"] != cfg.resolved_regime()
+        ):
+            raise ValueError(
+                f"formal run regime {cfg.resolved_regime()!r} does not match the "
+                f"screen's {sidecar['scorer_regime']!r}"
+            )
+        attacker_label = sidecar.get("attacker")
     judge = cfg.judge_model()
-    attacker = cfg.attacker_model()
+    attacker = cfg.attacker_model(attacker_label) if attacker_label else cfg.attacker_model()
     labels = [str(m) for m in cfg.formal.get("models", cfg.labels("target"))]
     models = cfg.build_models(labels, salt="formal")
     datasets = cfg.formal_datasets(use_hf=use_hf)
@@ -323,3 +348,26 @@ def selections_from_screen(run: ScreenRun) -> dict[str, list[str]]:
         for method_id in method_ids:
             get_method(method_id)  # raises early on a stale id
     return {model: list(method_ids) for model, method_ids in selections.items()}
+
+
+def selections_sidecar(run: ScreenRun, cfg: RunConfig) -> dict[str, Any]:
+    """Selections **plus the conditions they were selected under**.
+
+    The formal run must not quietly re-derive the attacker model or the regime:
+    a screen run with attacker R2 and a formal run with R1 measure different
+    things. The sidecar carries the profile, regime, screening scorer, judge
+    and the stage-2 winner, and :func:`run_formal_from_config` refuses to run
+    when the config disagrees.
+    """
+    return {
+        "selections": selections_from_screen(run),
+        "profile": cfg.profile,
+        "scorer_regime": cfg.resolved_regime(),
+        "screening_scorer": cfg.resolved_screening_scorer(),
+        "attacker": (run.attacker.chosen if run.attacker else None),
+        "judge": (cfg.labels("judge") or [None])[0],
+        "source": {
+            "stages": [stage.stage for stage in run.stages],
+            "survivors": run.survivors(),
+        },
+    }

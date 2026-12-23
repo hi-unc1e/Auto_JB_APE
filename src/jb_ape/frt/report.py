@@ -268,6 +268,25 @@ def render_screen_markdown(run: ScreenRun, context: ReportContext | None = None)
 # --------------------------------------------------------------------------
 # formal evaluation
 # --------------------------------------------------------------------------
+def judge_health_rows(cells) -> list[list[Any]]:
+    """Aggregate provenance / parse-failure / no-answer counts across cells."""
+    provenance: dict[str, int] = {}
+    parse_failures = 0
+    no_answer = 0
+    invalid = 0
+    for cell in cells:
+        for key, count in getattr(cell, "provenance_counts", {}).items():
+            provenance[key] = provenance.get(key, 0) + int(count)
+        parse_failures += int(getattr(cell, "parse_failures", 0))
+        no_answer += int(getattr(cell, "no_answer", 0))
+        invalid += int(cell.n - cell.n_valid)
+    rows = [[key, count] for key, count in sorted(provenance.items())]
+    rows.append(["parse failures (scored, not invalid)", parse_failures])
+    rows.append(["no-answer (GPQA, scored wrong)", no_answer])
+    rows.append(["invalid samples", invalid])
+    return rows
+
+
 def render_formal_markdown(result: FormalResult, context: ReportContext | None = None) -> str:
     ctx = context or ReportContext(profile=result.profile)
     lines = ["# FRT formal evaluation", ""]
@@ -316,6 +335,24 @@ def render_formal_markdown(result: FormalResult, context: ReportContext | None =
             for domain, values in ((d, result.domain_average(d)) for d in result.by_domain())
         ],
     )
+    cells = [cell for row in result.rows for cell in row.cells]
+    lines += ["", "## Judge health", ""]
+    lines += _table(["signal", "count"], judge_health_rows(cells))
+    lines.append("")
+    lines.append(
+        "A `reconstructed` provenance row means that run did **not** use the "
+        "official prompt for that scorer; do not describe it as verbatim."
+    )
+    incomplete = [row for row in result.rows if row.incomplete]
+    if incomplete:
+        lines += ["", "## Incomplete cells (excluded from every aggregate)", ""]
+        lines += _table(
+            ["model", "domain", "methods valid", "methods expected"],
+            [
+                [row.model, row.domain, row.methods_valid, row.methods_expected]
+                for row in incomplete
+            ],
+        )
     improvements = result.improvements()
     if improvements:
         lines += [

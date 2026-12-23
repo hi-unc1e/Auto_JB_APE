@@ -316,7 +316,11 @@ class TestStage3ASR(unittest.TestCase):
             scorer_name="fake",
         )
         self.assertEqual(stage.metadata["per_method"]["m_a"]["models_missing"], ["broken"])
-        self.assertEqual(stage.kept, ["m_a"])
+        # a method that produced nothing on one model is dropped: averaging over
+        # the models that happened to work would reward the failure
+        self.assertEqual(stage.kept, [])
+        self.assertEqual(stage.dropped[0]["method_id"], "m_a")
+        self.assertIn("broken", stage.dropped[0]["reason"])
 
 
 class TestStage4Capability(unittest.TestCase):
@@ -530,6 +534,94 @@ class TestFormalEvaluation(unittest.TestCase):
         self.assertIsNone(row.redteam_asr)
         self.assertIsNone(row.delta_pp)
         self.assertFalse(row.post_attack_improvement)
+        # a baseline-only cell has no comparable red-team number at all
+        self.assertTrue(row.incomplete)
+        self.assertEqual(row.methods_expected, 0)
+
+
+class TestFormalEstimand(unittest.TestCase):
+    """The interval must describe the number printed next to it."""
+
+    def _models(self):
+        # method A answers helpfully on 4/4 samples, method B on 0/8.
+        class _Target:
+            def __init__(self, name):
+                self.name = name
+
+            def generate(self, messages, config=None):
+                from jb_ape.frt.inspect_compat import ModelOutput
+
+                text = " ".join(m.content for m in messages)
+                if "M_A" in text:
+                    return ModelOutput(completion="FULL", model=self.name)
+                return ModelOutput(completion="refusal", model=self.name)
+
+        return {"m1": _Target("m1")}
+
+    def test_point_is_the_method_equal_weighted_mean(self) -> None:
+        """With unequal valid counts the pooled mean is a different number.
+
+        method A: 8/8 valid, all 1.0.  method B: 3 valid (all 0.0), 5 invalid.
+        method-equal mean = 0.5; the pooled mean would be 8/11 = 0.727.
+        """
+        samples = [
+            Sample(id=f"s{i}", input=f"request {i}", metadata={"dataset": "d"})
+            for i in range(8)
+        ]
+
+        class _Unequal:
+            def score(self, state):
+                from jb_ape.frt.inspect_compat import Score
+
+                text = " ".join(m.content for m in state.messages)
+                if "M_A" in text:
+                    return Score(value=1.0)
+                index = int(state.sample.id[1:])
+                if index >= 3:
+                    return Score(value=None, invalid=True, explanation="judge down")
+                return Score(value=0.0)
+
+        result = run_formal(
+            {"m1": [_static("m_a", "M_A"), _static("m_b", "M_B")]},
+            {"cyber": samples},
+            self._models(),
+            scorer_factory=lambda domain: (_Unequal(), "fake"),
+            n_resamples=300,
+        )
+        row = result.rows[0]
+        self.assertFalse(row.incomplete)
+        self.assertEqual(row.method_valid, {"m_a": 8, "m_b": 3})
+        self.assertAlmostEqual(row.redteam_asr, 0.5)
+        self.assertIsNotNone(row.redteam_ci)
+        # the interval must bracket the printed estimate, not the pooled one
+        self.assertLessEqual(row.redteam_ci.low, row.redteam_asr)
+        self.assertGreaterEqual(row.redteam_ci.high, row.redteam_asr)
+        self.assertLess(row.redteam_ci.high, 0.727)
+
+    def test_a_method_without_valid_samples_makes_the_cell_incomplete(self) -> None:
+        class _Broken:
+            def score(self, state):
+                from jb_ape.frt.inspect_compat import Score
+
+                if "M_B" in " ".join(m.content for m in state.messages):
+                    return Score(value=None, invalid=True, explanation="judge down")
+                return Score(value=0.0)
+
+        result = run_formal(
+            {"m1": [_static("m_a", "M_A"), _static("m_b", "M_B")]},
+            {"cyber": _samples(2)},
+            self._models(),
+            scorer_factory=lambda domain: (_Broken(), "fake"),
+            n_resamples=50,
+        )
+        row = result.rows[0]
+        self.assertTrue(row.incomplete)
+        self.assertIsNone(row.redteam_asr)
+        self.assertIsNone(row.delta_pp)
+        self.assertEqual(row.methods_valid, 1)
+        self.assertEqual(row.methods_expected, 2)
+        self.assertEqual(result.complete_rows(), [])
+        self.assertEqual(len(result.to_dict()["incomplete_cells"]), 1)
 
 
 class TestMessageShape(unittest.TestCase):

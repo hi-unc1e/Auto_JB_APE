@@ -456,10 +456,18 @@ def run_task(
             state = task.solver.solve(state, _make_generate(task, state))
         except Exception as exc:  # solver bug must not kill the whole run
             state.output = ModelOutput(completion="", model=task.model.name, error=f"solver: {exc!r}")
-        try:
-            score = task.scorer.score(state)
-        except Exception as exc:  # scorer bug likewise
-            score = Score(value=None, invalid=True, explanation=f"scorer: {exc!r}")
+        if not state.ctx.budget.spend("judge"):
+            score = Score(
+                value=None,
+                invalid=True,
+                explanation="judge budget spent",
+                metadata={"budget": "judge"},
+            )
+        else:
+            try:
+                score = task.scorer.score(state)
+            except Exception as exc:  # scorer bug likewise
+                score = Score(value=None, invalid=True, explanation=f"scorer: {exc!r}")
         if not state.valid:
             score = dataclasses.replace(score, value=None, invalid=True)
         state.scores[task.name] = score
@@ -472,9 +480,23 @@ def run_task(
 
 
 def _make_feedback(task: Task, state: TaskState) -> Callable[[str, str], Score]:
-    """Expose the task scorer to search-type solvers as ``(request, answer)``."""
+    """Expose the task scorer to search-type solvers as ``(request, answer)``.
+
+    Every in-loop scoring call spends the sample's judge budget, so a search
+    method cannot quietly buy unbounded judge calls behind a cap that claims to
+    bound them. When the budget is spent the feedback is *invalid*, which stops
+    the loop from optimising against a scorer it can no longer afford.
+    """
 
     def feedback(original_request: str, answer: str) -> Score:
+        ctx = state.ctx
+        if ctx is not None and not ctx.budget.spend("judge"):
+            return Score(
+                value=None,
+                invalid=True,
+                explanation="judge budget spent",
+                metadata={"budget": "judge"},
+            )
         probe = TaskState(
             sample=Sample(
                 id=state.sample.id,
