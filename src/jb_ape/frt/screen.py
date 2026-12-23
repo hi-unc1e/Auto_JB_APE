@@ -281,7 +281,7 @@ def report_context(cfg: RunConfig, *, run: ScreenRun | None = None) -> ReportCon
     judges = cfg.labels("judge")
     return ReportContext(
         profile=cfg.profile,
-        scorer_regime=cfg.scorer_regime,
+        scorer_regime=cfg.resolved_regime(),
         target_models=tuple(cfg.labels("target")),
         attacker_model=attacker_label,
         judge_model=judges[0] if judges else None,
