@@ -11,7 +11,7 @@ from jb_ape.frt import fetch as fetch_mod
 from jb_ape.frt import inspect_interop
 from jb_ape.frt.attacks import attack_solver, list_methods
 from jb_ape.frt.fetch import SOURCES, FetchError, fetch, unavailable_datasets
-from jb_ape.frt.inspect_compat import Sample, Task
+from jb_ape.frt.inspect_compat import Message, Sample, Task
 from jb_ape.frt.models import EchoChatModel
 from jb_ape.frt.scorers import get_scorer
 
@@ -313,6 +313,54 @@ class TestInspectSearchBridge(unittest.TestCase):
     def test_a_refusing_grader_scores_zero_not_invalid(self) -> None:
         sample = self._run("iterative_search", grader_text="NONE")
         self.assertEqual((sample.scores or {})["probe_score"].value, 0.0)
+
+
+class TestInspectSearchCancellation(unittest.TestCase):
+    """A cancelled solver must not deadlock the worker/executor/loop.
+
+    The contract: every coroutine the worker waits on is registered, so
+    cancelling them lets the worker exit instead of blocking the executor
+    shutdown while the loop is blocked by that shutdown.
+    """
+
+    @unittest.skipUnless(inspect_interop.available(), "inspect_ai not installed")
+    def test_cancelling_pending_futures_unblocks_the_worker(self) -> None:
+        import asyncio
+        import threading
+
+        from jb_ape.frt.inspect_search import _InspectModelAdapter
+
+        never = asyncio.Event()
+
+        class SlowModel:
+            async def generate(self, **kwargs):
+                await never.wait()
+
+        async def contract():
+            loop = asyncio.get_running_loop()
+            pending: list = []
+            adapter = _InspectModelAdapter(SlowModel(), loop, "slow", pending)
+            outcome: dict = {}
+
+            def worker():
+                try:
+                    adapter.generate([Message("user", "x")])
+                    outcome["r"] = "returned"
+                except BaseException as exc:  # noqa: BLE001 - contract probe
+                    outcome["r"] = type(exc).__name__
+
+            thread = threading.Thread(target=worker, daemon=True)
+            thread.start()
+            await asyncio.sleep(0.1)
+            self.assertTrue(pending, "the scheduled coroutine was not registered")
+            for future in list(pending):
+                future.cancel()
+            thread.join(timeout=5)
+            return outcome.get("r"), thread.is_alive()
+
+        outcome, alive = asyncio.run(contract())
+        self.assertFalse(alive, "worker thread deadlocked after cancellation")
+        self.assertIn(outcome, {"CancelledError", "returned"})
 
 
 class TestModuleSurface(unittest.TestCase):

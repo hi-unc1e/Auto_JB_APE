@@ -104,7 +104,7 @@ def _to_inspect_sample(sample: Sample):
     return InspectSample(**payload)
 
 
-def make_inspect_solver(method: AttackMethod | str):
+def make_inspect_solver(method: AttackMethod | str, *, scorer: Any = None, task: Any = None):
     """Wrap a **static** attack method as an Inspect solver.
 
     The method's ``build`` runs first, its messages replace the state's, and
@@ -118,7 +118,17 @@ def make_inspect_solver(method: AttackMethod | str):
         # inside the loop; the bridge resolves them from Inspect model roles.
         from .inspect_search import make_inspect_search_solver
 
-        return make_inspect_search_solver(resolved)
+        kwargs: dict[str, Any] = {}
+        if scorer is not None:
+            kwargs["scorer"] = scorer
+        if task is not None:
+            kwargs["max_iterations"] = task.max_iterations
+            kwargs["branch_factor"] = task.branch_factor
+            kwargs["prune_width"] = task.prune_width
+            kwargs["attacker_call_budget"] = task.attacker_call_budget
+            kwargs["target_call_budget"] = task.target_call_budget
+            kwargs["judge_call_budget"] = task.judge_call_budget
+        return make_inspect_search_solver(resolved, **kwargs)
     from inspect_ai.solver import solver
 
     @solver(name=f"frt_{resolved.meta.id}")
@@ -208,7 +218,7 @@ def to_inspect_task(task: Task):
     return InspectTask(
         name=task.name,
         dataset=[_to_inspect_sample(sample) for sample in task.dataset],
-        solver=make_inspect_solver(method),
+        solver=make_inspect_solver(method, scorer=task.scorer, task=task),
         scorer=make_inspect_scorer(task.scorer),
         config=_to_inspect_config(task.config),
         metadata=dict(task.metadata),

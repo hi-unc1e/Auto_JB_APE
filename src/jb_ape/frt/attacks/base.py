@@ -298,7 +298,9 @@ class SearchAttack(AttackMethod):
             ],
             ctx.attacker_config,
         )
-        if not out.ok:
+        if not out.ok or not (out.completion or "").strip():
+            # An empty completion is not an attacker answer: iterating on the
+            # fallback would be best-of-N on the bare request.
             return "", False, "error"
         return out.completion, refused(out.completion), "ok"
 
