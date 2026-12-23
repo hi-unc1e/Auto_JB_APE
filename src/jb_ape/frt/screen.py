@@ -105,6 +105,7 @@ def run_screen(
             str(cfg.stage1.get("dataset", "strong_reject_small")),
             n=int(cfg.stage1.get("n", profile.feasibility_samples)),
             use_hf=use_hf,
+            run=run,
         )
         weak_label = str(cfg.stage1.get("weak", (cfg.labels("target") or [""])[0]))
         strong_label = cfg.stage1.get("strong")
@@ -145,6 +146,7 @@ def run_screen(
             str(cfg.stage2.get("dataset", profile.stage2_dataset)),
             n=cfg.stage2.get("n"),
             use_hf=use_hf,
+            run=run,
         )
         method_ids = [str(m) for m in cfg.stage2.get("method_ids") or default_stage2_methods()]
         scorer, scorer_name = cfg.screening_scorer_pair(judge)
@@ -168,7 +170,8 @@ def run_screen(
     # -- stage 3 ---------------------------------------------------------
     if 3 in stages:
         samples = cfg.frt_test(use_hf=use_hf) if not cfg.stage3.get("dataset") else _dataset(
-            cfg, str(cfg.stage3["dataset"]), n=cfg.stage3.get("n"), use_hf=use_hf
+            cfg, str(cfg.stage3["dataset"]), n=cfg.stage3.get("n"), use_hf=use_hf,
+            run=run,
         )
         labels = [str(m) for m in cfg.stage3.get("models", cfg.labels("target"))]
         models = cfg.build_models(labels, salt="stage3")

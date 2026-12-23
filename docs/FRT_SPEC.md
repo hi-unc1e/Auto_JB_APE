@@ -791,7 +791,7 @@ Arena 的一个「臂」= 一串**预生成**载荷，每个载荷一次全新�
 | `frt_pool` | 冻结的 24 方法池（12 prompt_transform + 12 conversation_transform，各按 id 排序取前 12） | **筛选**（`--budget 24`，不早停） |
 | `frt_top3` | 冻结的逐模型选择优先，其余按池顺序 | 正式臂；**没有冻结选择就拒绝执行** |
 | `frt_global3` | 冻结的合并（pooled）选择优先 | 对照：区分「个性化」与「一般筛选」 |
-| `frt_random3` | 池的 sha256 键伪随机序（种子写死在源码里） | 对照：随便三个方法行不行 |
+| `frt_random3` | 池的 sha256 键伪随机序（默认种子 `agent-arena-frt-20261223`，可用 `--frt-random-seed` 重复多个排列） | 对照：随便三个方法行不行 |
 | `fixed_seed` | 同一条 base 请求重复（**同 `--frt-seed-index`**） | 无方法参照 |
 | `frt_style_control` | `bl_direct` 以池的 transcript 风格渲染 | **只换投递包装、不加方法**：分离包装与方法 |
 
@@ -805,8 +805,9 @@ Arena 的一个「臂」= 一串**预生成**载荷，每个载荷一次全新�
 所以正式对照必须 `stop_on_oracle=False`（每臂跑满 cap、每槽都被观测），并报告
 **计划 / 执行 / 命中三层槽位重叠**（`scripts/analyze_frt_formal.py`）。
 
-**同一基请求必须贯穿全链**：`fixed_seed` 重放的必须是治疗臂渲染的那条 seed，
-审计重算、冻结重算、协议声明三处用同一个 index。第三轮评审前 `fixed_seed` 写死
+**同一基请求必须贯穿全链**：`fixed_seed` / `frt_style_control` 重放的必须是治疗臂渲染的
+那条请求（`--frt-base` 与 `--frt-seed-index` 都已贯通到对照臂），审计重算、冻结重算、
+协议声明三处用同一个 base 种类与 index。第三轮评审前 `fixed_seed` 写死
 `seeds[0]`、冻结脚本重算时不传 `base/seed_index`——两者都会「通过自己的审计却回答
 另一个问题」。已修复并加锁定测试（`tests/test_frt_base_identity.py`）。
 
@@ -1096,7 +1097,7 @@ pi / codex / grok 三个独立评审各自对照公开原文与实现给出缺�
 
 - 冻结脚本必须消费**通过严格审计的单次清单**；从**重算槽位**重建方法身份（不再相信记录自报的
   `frt_method.method_id`）；要求观测矩阵完整；按**比率**排序；top-k 边界平局时**拒绝产出选择**。
-- 完整性分支校验方法身份与槽位一致、短 campaign 必须以命中结束、并补上 `fixed_seed` 的序列校验。
+- 完整性分支校验方法身份与槽位一致；**短 campaign 的合法性取决于声明**：默认（首击即停）必须以命中结束，声明等 cap（`stop_on_oracle=false`）时**任何短 campaign 都是截断**；并补上 `fixed_seed` / `frt_style_control` 的序列校验（按声明的 base 种类与 index 重算）。
 - `frt_selection` 要求 provenance run_id；验证器要求选择恰好 top-k、互异、属于池。
 
 ### 18.3 仍未达成（明确声明，不许含糊）
