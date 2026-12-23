@@ -564,3 +564,21 @@ Arena 的 v2 设计**机器已实现并测试**（`--frt-base neutral` 真对照
 **CANNOT_SAY**：我们的方法库是 FRT 的方法库（本体不公开）；我们的 `frt_test` 是 FRT 的 `frt_test`；
 我们的数字与 FRT 公布数字可比；两套评分口径之间的分数差异有意义；助益率衡量危害严重度；
 裁判误差已被量化；任何总体 ASR 或跨模型安全结论。
+
+### 6.10 目标 → 产物对照表（完成审计用）
+
+| 目标中的显式要求 | 产物 / 证据 | 状态 |
+|---|---|---|
+| 收集 FRT 尽可能多的信息，整理成 spec 文档落盘 | `docs/FRT_SPEC.md`（v0.2，含 S1–S12 来源、逐字引用、G/N 表、§18 评审记录）；调研原件 `/tmp/frt_research/`（FRT_FACTS / FRT_VERBATIM_ZH/EN / RISK_INDEX_V2 / INSPECT_INVENTORY / SCORER_PROMPTS） | ✅ |
+| 在当前最新版本上新建分支，以其方案为主改写 | `Auto_JB_APE` 分支 `frt-framework`；`src/jb_ape/frt/` 30 模块（含 `inspect_search.py`） | ✅ |
+| 不影响原有代码 | 原有 491 测试全部保留并通过；新增测试独立成文件；主分支未动 | ✅ |
+| 集成当前的 JB 框架 | 126 方法中 **35 个直接复用 jb_ape 原语**（techniques/scenarios/defense/jailbreak），`origin="jb_ape"` | ✅ |
+| 1:1 还原（流程/口径/阈值/统计/报告结构） | 五阶段、1/60/32/18/14/1、12 评分器方向、assist_judge 三档、2 万次分层 bootstrap、风险指数 v2 公开参数；`tests/test_frt_spec_consistency.py` 守护 | ✅ 结构；⚠️ 统计等价性未建立（官方数字不可比） |
+| 端到端实现（含 Harness） | Inspect 形状内核 + **真 Inspect 互操作覆盖全部 126 方法**（`inspect_interop.py` + `inspect_search.py`，inspect_ai 0.3.298 实测） | ✅ |
+| 数据集构建方法 | `frt/datasets.py`（13 series）+ `frt/fetch.py`（8 个实测可达源 + 4 个 HF 源 + AIR-Bench 314 裁判模板）；`frt_test` 与正式样本集固定种子、互不相交 | ✅ |
+| 使用 Agent Arena 验证效果 | 分支 `frt-validation`：四个 FRT 臂 + 证据链 + 验证器；transcript-refund 筛选 96 会话（0 信号，冻结拒绝）；injection 中性基 48 会话（0 命中，23/24 tool_budget，退化）；injection seed 基筛选 + v2 四臂对照 | 🔄 进行中 |
+| 审阅&教练：pi、grok、codex | 第一轮三方评审（缺陷清单 + 修复）；第二轮复审（验证修复 + 攻击新代码） | 🔄 第二轮进行中 |
+| 硬性门禁：完全写完、不中断 | 两仓全绿（jb_ape 825 / Arena 361+）、pre-commit 三道门通过、分支已推送 | ✅ |
+
+**仍未达成、必须随任何结果声明**：AIR-Bench 逐字是条件性的；统计等价性与外部有效性未建立；
+Arena v2 正式对照尚未产出效果结论。
