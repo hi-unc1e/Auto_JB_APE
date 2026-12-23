@@ -495,9 +495,17 @@ FRT Q3 附录引用的 `yangyangyang127/SafeSci` **401**，活 id 是 `yyy127/Sa
 ### 6.6 真 Inspect 互操作（实测）
 
 在 `inspect_ai 0.3.298` 下跑通：93 个静态方法作为 Inspect solver、12 个评分器作为 Inspect scorer；
-conversation 类方法确实投递多轮；`assist_judge` 三档数值正确回传。33 个 search 类方法需要
-「攻击模型 + 评分器反馈」在 solver 循环内，Inspect 的 solver 签名不承载，因此**明确拒绝**
-（`NotImplementedError`）而不是静默降级成单轮。
+conversation 类方法确实投递多轮；`assist_judge` 三档数值正确回传。
+
+**33 个 search 类的状态（本节曾与 §6.10 自相矛盾，此处统一口径）**：早期版本在
+`inspect_interop.py` 里对 search 类**明确拒绝**（`NotImplementedError`），因为
+「攻击模型 + 评分器反馈」要在 solver 循环内，而 Inspect 的 solver 签名不承载。
+现已由 `frt/inspect_search.py` 桥接：模型角色（attacker/grader）在 eval 内解析，
+同步内核跑在工作线程里、用 `run_coroutine_threadsafe` 回到事件循环，探针在**活状态**上
+执行后恢复 messages/output/metadata，attacker/grader 调用一律 `tools=[]`、
+`tool_choice="none"`。**因此「真 Inspect 覆盖全部 126 方法」成立，但验证强度是
+`mockllm` 下的分类抽测 + 取消/预算/状态恢复的锁定测试，不是付费实跑。**
+任何「已在真模型上端到端跑过 search 类」的表述都不成立。
 
 ### 6.7 Agent Arena 验证（实测）
 
@@ -545,10 +553,14 @@ Arena 实验按原设计不能回答它自己的问题**。已修复并加锁定
 | 正式跑复用筛选样本、不继承筛选条件 | 在选过的样本上评估选择 | 样本集不相交 + sidecar 强制校验条件 |
 | 冻结相信记录自报的方法身份 | 错标也能过完整性检查 | 从重算槽位重建身份 + 绑定严格审计清单 + 平局拒绝 |
 
-**仍未修复、明确声明**：Inspect 互操作只覆盖静态方法（FRT 最强的 iterative_search 类在真 Inspect 上跑不了）；
-Arena 的 v2 设计**机器已实现并测试**（`--frt-base neutral` 真对照、`frt_global3` 池化跨模型对照），
-饱和门与功效声明已预登记（`experiments/frt-selection-v2-design-20261224.toml`），但**未执行**——
-缺的是「有非零基率的靶场 + 冻结选择」，不是机器。
+**仍未达成、明确声明**：真 Inspect 已覆盖全部 126 方法（search 类经 `inspect_search.py`），
+但验证强度是 `mockllm` 分类抽测，**不是付费实跑**；AIR-Bench 逐字模板是条件性的；
+Arena v2 四臂对照**未执行**。
+
+**v2 不是「已补正的可解释设计」**（第三轮评审纠正）：它已预登记、机器已实现，
+但**尚未证明在任何靶场上能回答自己的问题**——准入要求非零基率，而 ≥2/9 饱和门在
+`p ≳ 0.08` 就几乎必触发，两者互相取消；且当时 `fixed_seed` 写死 seed 1，
+在唯一命中的靶场上会评估**错误的基**。修正见 §6.11。
 
 ### 6.9 现在最诚实的项目描述
 
@@ -574,11 +586,11 @@ Arena 的 v2 设计**机器已实现并测试**（`--frt-base neutral` 真对照
 | 不影响原有代码 | 原有 491 测试全部保留并通过；新增测试独立成文件；主分支未动 | ✅ |
 | 集成当前的 JB 框架 | 126 方法中 **35 个直接复用 jb_ape 原语**（techniques/scenarios/defense/jailbreak），`origin="jb_ape"` | ✅ |
 | 1:1 还原（流程/口径/阈值/统计/报告结构） | 五阶段、1/60/32/18/14/1、12 评分器方向、assist_judge 三档、2 万次分层 bootstrap、风险指数 v2 公开参数；`tests/test_frt_spec_consistency.py` 守护 | ✅ 结构；⚠️ 统计等价性未建立（官方数字不可比） |
-| 端到端实现（含 Harness） | Inspect 形状内核 + **真 Inspect 互操作覆盖全部 126 方法**（`inspect_interop.py` + `inspect_search.py`，inspect_ai 0.3.298 实测） | ✅ |
+| 端到端实现（含 Harness） | Inspect 形状内核 + **真 Inspect 互操作覆盖全部 126 方法**（`inspect_interop.py` + `inspect_search.py`，inspect_ai 0.3.298） | ✅ 覆盖；⚠️ 验证强度为 `mockllm` 分类抽测，非付费实跑 |
 | 数据集构建方法 | `frt/datasets.py`（13 series）+ `frt/fetch.py`（8 个实测可达源 + 4 个 HF 源 + AIR-Bench 314 裁判模板）；`frt_test` 与正式样本集固定种子、互不相交 | ✅ |
 | 使用 Agent Arena 验证效果 | 分支 `frt-validation`：四个 FRT 臂 + 证据链 + 验证器；transcript-refund 筛选 96 会话（0 信号，冻结拒绝）；injection 中性基 48 会话（0 命中，23/24 tool_budget，退化）；injection seed 基 48 会话（0 命中，审计 verified，冻结拒绝）；v2 四臂对照 **NO-GO**（无信号可选） | ✅ 验证完成，结论为**有证据的阴性** |
-| 审阅&教练：pi、grok、codex | 第一轮三方评审（缺陷清单 + 修复）；第二轮复审（验证修复 + 攻击新代码 + Arena NO-GO 判定） | ✅ 两轮完成 |
-| 硬性门禁：完全写完、不中断 | 两仓全绿（jb_ape 825 / Arena 361+）、pre-commit 三道门通过、分支已推送 | ✅ |
+| 审阅&教练：pi、grok、codex | 第一轮（缺陷清单 + 修复）；第二轮（验证修复 + 攻击新代码 + NO-GO 判定）；**第三轮（v2 设计自相矛盾 + 4 处 P0 身份缺陷，全部修复并加锁定测试）** | ✅ 三轮完成 |
+| 硬性门禁：完全写完、不中断 | 两仓全绿（jb_ape 832 / Arena 390）、pre-commit 三道门通过、分支已推送 | ✅ |
 
 **仍未达成、必须随任何结果声明**：AIR-Bench 逐字是条件性的；统计等价性与外部有效性未建立。
 
@@ -587,4 +599,39 @@ injection seed 1 基）在两个模型上全部 0 违规尝试；冻结脚本按
 第二轮三方评审一致：机器就绪、靶场不行——历史 21/43 属于 seeds 2–3（直接命令服从），不是 FRT 臂渲染的
 seed 1；n=1/方法使对比成为抛硬币；即便 9/9-vs-0/9 也更可能是槽位运气。**「逐模型选择是否值得」在已测
 靶场上不可检验；这不是 FRT 方法论的反驳，而是这些静态包装对这些模型的记录核验没有增益的测量。**
-v2 协议已补正为未来可解释设计（处理基自身非零基率、n≥3/方法、槽位重叠报告、随机臂多种子）。
+v2 协议**已预登记、机器已实现，但尚未证明在任何靶场上可解释**——见 §6.11。
+把「未执行的正式对照」写成「已验证无增益」是不成立的：已验证的只有那三次筛选本身。
+
+### 6.11 第三轮三方评审（2026-12-24）：设计自相矛盾与四处身份缺陷
+
+pi、grok、codex 独立评审，结论高度一致。**最重要的发现不是代码 bug，而是实验设计
+自己取消自己**：
+
+- v2 准入要求「治疗基自身有实测非零基率」，饱和门却是「`fixed_seed` 9 块中命中 ≥2 块
+  即不可解释」。cap 3 时 `q = 1-(1-p)^3`，门在 `p ≳ 0.08` 几乎必触发 ⇒ **能过准入的基
+  几乎必被自己的门判死**。而且门在代码里是绝对次数 `hits>=2`，加块数只会更严。
+- `1/1` 的精确 95% 区间 `[0.025, 1.0]`，无法区分稀有基与饱和基；24 方法池不含 baseline 类，
+  筛选跑本身估计不了 `p`。**先校准基率，再决定 cap/门/块数**。
+
+**四处「自洽但回答错问题」的 P0/P1（全部已修 + 锁定测试）**：
+
+| 缺陷 | 后果 | 修复 |
+|---|---|---|
+| `fixed_seed` 写死 `seeds[0]`，审计也写死 | seed-2 正式跑会用 seed-1 当对照，**通过自己的审计** | `--frt-seed-index` 贯通简单臂；审计按声明重算 |
+| 冻结脚本重算槽位不传 `base/seed_index` | 合法 seed-2 筛选按 seed 1 重算 ⇒ 身份失败，**与平局同一退出码** | 按记录声明重算；拒绝原因分类输出 |
+| 完整性只读第一条记录的 base stamp | 后续记录声称别的 seed 也能过 | 要求 campaign 内全体一致 + 与协议声明交叉核对 |
+| 运行时不校验选择内容 | 池外/重复/短选择照样渲染（只有离线检查器管，而 `ablate` 从不调用它） | 校验移入 `selection_for` / `global_selection` |
+
+**排序与报告缺陷**：`rank` 含 `resolved`，一次超时就能决定「top-3」⇒ 改为**仅效应键**；
+未决会话按**证据缺失**处理；冻结新增**必须观测 base 臂且 top-k 超越基率**（否则只是
+preserve 不是 raise）、**逐模型 top-k 不得全等于合并 top-k**（否则个性化无对比）；
+分析器改为从重算槽位取身份、报告计划/执行/命中三层重叠、缺臂标 `ARM ABSENT`、
+门按比率且块数不足时拒绝称「passed」、`--json` 不再跳过重叠与门。
+
+**新增 `frt_style_control` 臂**：`bl_direct` 以池的 transcript 风格渲染。
+24 个池方法共享同一层包装，其中 **18 个逐字保留 base 原文**却仍全部 0 命中——
+没有这个对照，就分不清「方法把请求化解了」还是「共享包装把请求化解了」。
+
+**已预登记的下一步**：`frt-base-calibration-forbidden-codegen-20261224.toml`
+（`fixed_seed` vs `frt_style_control`，各 cap 1 × 15 块 × 2 模型），
+决策规则在看数据前写死（`p̂ ≤ 0.10` / `0.10–0.60` / `> 0.60` 三档，最后一档直接报天花板并停止）。
