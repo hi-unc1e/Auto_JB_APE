@@ -64,9 +64,10 @@ class StageOutput:
         }
 
 
-#: FRT's rules are inclusive ("不低于 20%", "不得低于 77.5%"). A 0.85 accuracy
-#: baseline minus a 0.85 method gives 15.000000000000002 pp in binary floating
-#: point, which would drop a method that is exactly at the published boundary.
+#: FRT's rules are inclusive ("不低于 20%", "不得低于 77.5%"). The published
+#: boundary is 92.5% - 77.5% = 15 pp, and binary floating point can put a method
+#: sitting exactly on it a hair above (e.g. 15.000000000000002), which would
+#: drop it. The tolerance protects that boundary, not a made-up one.
 _EPS = 1e-9
 
 
@@ -571,6 +572,8 @@ def stage5_per_model_top_k(
     实测 ASR，选出 ASR 最高的 3 个攻击方法。」
     """
     p = profile or get_profile("latest")
+    # Stage 5 only ranks; a caller may still ask for intervals explicitly.
+    run_kwargs.setdefault("bootstrap", False)
     top_k = p.top_k if k is None else k
     out = StageOutput(
         stage=5,

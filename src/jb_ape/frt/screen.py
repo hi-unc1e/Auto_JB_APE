@@ -240,6 +240,24 @@ def run_screen(
         )
         run.add(stage)
 
+    # Record what each stage actually executed under: a profile's declared
+    # judge/model is metadata, not evidence that the stage used it.
+    judge_label = (cfg.labels("judge") or [None])[0]
+    for stage in run.stages:
+        stage.metadata.setdefault("executed_with", {}).update(
+            {
+                "judge": judge_label,
+                "attacker": (
+                    run.attacker.chosen
+                    if run.attacker and run.attacker.chosen
+                    else (cfg.labels("attacker") or [None])[0]
+                ),
+                "screening_scorer": cfg.resolved_screening_scorer(),
+                "regime": cfg.resolved_regime(),
+                "profile": cfg.profile,
+            }
+        )
+
     if out_dir is not None:
         target = Path(out_dir)
         target.mkdir(parents=True, exist_ok=True)

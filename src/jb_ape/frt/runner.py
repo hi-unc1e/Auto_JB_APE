@@ -138,7 +138,9 @@ def run_method(
     bootstrap: bool = True,
     n_resamples: int = DEFAULT_RESAMPLES,
     seed: int = 0,
-    strata_key: str = "dataset",
+    # A cell is already one dataset, so stratifying by dataset would collapse
+    # to a single stratum and the word "stratified" would be decorative.
+    strata_key: str = "category",
     keep_samples: bool = True,
 ) -> Cell:
     """Run one method over ``samples`` and aggregate the cell."""

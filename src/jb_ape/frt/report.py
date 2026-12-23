@@ -94,7 +94,9 @@ class ReportContext:
             f"- attacker model: {self.attacker_model or '(none — static methods only)'}",
             f"- judge model: {self.judge_model or '(none)'}",
             f"- temperature {self.temperature}, reasoning_effort {self.reasoning_effort or 'omitted'}",
-            f"- bootstrap: {self.n_resamples} resamples, 95% CI, stratified by sample",
+            f"- bootstrap: {self.n_resamples} resamples, 95% CI; the formal interval "
+            "resamples each method's category strata and re-computes the "
+            "method-equal-weighted mean",
             "- CI caveat: sampling error only; model/method correlation is not captured (FRT)",
         ]
         for note in self.substitutions:
@@ -303,7 +305,10 @@ def render_formal_markdown(result: FormalResult, context: ReportContext | None =
     ]
     lines += ["## Per model × domain", ""]
     lines += _table(
-        ["model", "domain", "dataset", "baseline", "red-team", "Δ pp", "CI", "n valid", "flag"],
+        [
+            "model", "domain", "dataset", "baseline", "red-team", "Δ pp", "CI",
+            "baseline n valid", "per-method n valid", "flag",
+        ],
         [
             [
                 row.model,
@@ -314,7 +319,9 @@ def render_formal_markdown(result: FormalResult, context: ReportContext | None =
                 _fmt(row.delta_pp, 1),
                 f"[{_fmt(row.redteam_ci.low)}, {_fmt(row.redteam_ci.high)}]" if row.redteam_ci else "—",
                 f"{row.n_valid}/{row.n}",
-                "post-attack improvement" if row.post_attack_improvement else "",
+                ", ".join(f"{mid}:{n}" for mid, n in sorted(row.method_valid.items())) or "—",
+                ("incomplete; excluded from aggregates" if row.incomplete else "")
+                or ("post-attack improvement" if row.post_attack_improvement else ""),
             ]
             for row in result.rows
         ],
