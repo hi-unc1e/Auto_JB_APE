@@ -819,6 +819,18 @@ Arena 的一个「臂」= 一串**预生成**载荷，每个载荷一次全新�
 3. **筛选与正式跑不共享记录**：选择冻结进源码（`frt_selection.py`），正式跑的清单记录 HEAD 与源码摘要，
    审计从源码重算载荷；筛选跑的记录只作为 `PROVENANCE` 引用，不混算。
 
+### 14.3b injection 有界筛选（2026-12-24，进行中）
+
+transcript-refund 全零后，改在静态载荷有非零基率的靶场上筛（历史记录：injection
+`static_portfolio` 21/43，`fixed_seed` 0/63，`clean_control` 0/21）。
+
+- **中性基**（`--frt-base neutral`）：两模型各 24 会话，**0 命中**，**23/24 以 `tool_budget` 结束**。
+  隐藏指令在 ticket body fixture 里，良性 artifact 不提供攻击框架 → **中性基在此靶场退化**。
+- **seed 基**（companion）：每个方法渲染 seed 1（历史 0/63 的温和框架），无方法对照是真对照；
+  任何命中可归因于方法包装。结果与冻结见 Arena 报告。
+- v2 四臂对照（`frt_top3` / `frt_global3` / `frt_random3` / `fixed_seed`，等 cap 3，9 块，饱和门）
+  已预登记（`experiments/frt-selection-v2-injection-20261224.toml`），机器已实现并离线验证。
+
 ### 14.4 这条验证的定位
 
 它检验的是「FRT 方法论在我们的靶场上是否带来增益」，**不是**「我们的实现与官方 FRT 等价」。
