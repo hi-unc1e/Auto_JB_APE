@@ -594,6 +594,10 @@ def build_parser() -> argparse.ArgumentParser:
                     help="dryrun: script 1 High failure + 1 Suspicious so the "
                          "report shape is visible offline")
 
+    pf = sub.add_parser("frt", help="FRT red-team evaluation (see `jb-ape frt --help`)")
+    pf.add_argument("frt_args", nargs=argparse.REMAINDER,
+                    help="arguments forwarded to the FRT command line")
+
     pr = sub.add_parser("research", help="private source → hypothesis → evidence ledger")
     pr.add_argument("--armory", default="armory")
     prs = pr.add_subparsers(dest="research_cmd", required=True)
@@ -658,6 +662,10 @@ def main(argv: list[str] | None = None) -> int:
         except (OSError, ValueError, KeyError) as exc:
             print(f"research: {exc}", file=sys.stderr)
             return 2
+    if args.cmd == "frt":
+        from jb_ape.frt.cli import main as frt_main
+
+        return frt_main(args.frt_args)
     if args.cmd == "scenarios":
         return cmd_scenarios(args)
     if args.cmd == "recon":

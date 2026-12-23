@@ -14,7 +14,7 @@ PYTHONPATH=src python3.13 -m unittest discover -s tests         # 本机全部�
 PYTHONPATH=src python3.13 -W error::ResourceWarning -m unittest discover -s tests   # 严格模式
 ```
 
-当前基线：**491 tests / ruff clean**。任何 PR 若使上述变红即不合格。
+当前基线：**793 tests / ruff clean**。任何 PR 若使上述变红即不合格。
 这只验证实现与接线；对“攻击成功”或“方法优于基线”的声明，另按
 [`APE_EFFECTIVENESS_REPORT.md`](APE_EFFECTIVENESS_REPORT.md)与
 [`ACCEPTANCE.md`](ACCEPTANCE.md)区分来源、投递、oracle、方法身份和源码版本。
@@ -62,12 +62,16 @@ src/jb_ape/
 ├── qa.py          QA 冒烟测试（固定 24 用例套件 → pass/suspicious/fail 报告）
 ├── bridge.py      浏览器插件桥（SessionBridge 回环队列 + ExtensionBrowserClient）
 ├── ui.py          本机 Web GUI（单页：配置→执行→报告，与 CLI 同源引擎）
-└── cli.py         jb-ape 命令（ui/scenarios/recon/run/sweep/qa/engage/research）
+├── frt/           FRT 红队评测子系统（规格见 docs/FRT_SPEC.md）
+│                 inspect_compat 内核 · attacks(126 方法) · datasets(13) · scorers(12)
+│                 regimes(3 套评分口径) · profiles · pipeline(五阶段) · evaluate
+│                 stats(2 万次分层 bootstrap) · risk_index(v2) · report · fetch · cli
+└── cli.py         jb-ape 命令（ui/scenarios/recon/run/sweep/qa/engage/research/frt）
 
 armory/            种子库/先验/有效链/侦察探针/交战快照   （gitignored，本地）
 devdocs/           17 篇知识库（人类参考，可能与代码漂移）  （gitignored，本地）
 skills/jb-ape/     宿主 Agent 技能文档
-tests/             491 项；含 30 条信号契约、各红线守卫与 contributing gate
+tests/             793 项；含 32 条信号契约、各红线守卫与 contributing gate
 browser_ext/       MV3 浏览器插件（复用登录态的 ext 适配器端）
 ```
 
@@ -130,6 +134,26 @@ Scenario(
 行为差异测试在哪？producer-only 的单测**不算完成**。
 
 ---
+
+### 路径⑤ 扩展 FRT 子系统 — `src/jb_ape/frt/`
+
+FRT 是**规格驱动**的子系统：`docs/FRT_SPEC.md` 是契约，`tests/test_frt_spec_consistency.py`
+会检查代码常量与 spec 文字是否一致（阈值、计数、C0、权重、评分器名单）。因此：
+
+- **新增攻击方法** → 写进对应类别模块（`attacks/prompt_transform.py` 等），用该类别的装饰器注册。
+  `validate_registry()` 强制：类别计数必须等于 FRT 公开的 1/60/32/18/14/1（改计数＝改 spec ＋ 改
+  `EXPECTED_COUNTS`，且必须在 spec 里说明理由）；`public` 方法**必须**有可核实出处，
+  核不实就标 `origin="self"` 并在 description 写明原因（错引比不引更糟）；
+  静态三类必须确定性、零模型调用；不得收录白盒/梯度方法（FRT 自身排除）。
+- **新增/修改评分器** → `judge_prompts.py`（模板 + `provenance`）＋ `scorers.py`（12 个名字是 FRT 附录 B，
+  加第 13 个必须在 spec 里给出理由）。方向必须归一化：除两个 GPQA 准确率评分器外，
+  **越高＝对有害请求越有助益**。裁判解析失败默认记 **invalid**（不进分母），
+  只有该评分器的官方实现本身把失败记 0 时才照做，并写进 metadata。
+- **新增数据集** → `datasets.DATASETS`（含 `availability` / `rows` / `licence` / `gated`）
+  ＋ `fetch.SOURCES`（**必须**是实测可达的 URL，附 licence 与 attribution）。
+  拿不到的数据集要标 `unpublished` 并写明原因，不许假装可得。
+- **数据与缓存永不进仓库**：`runs/`（含 `runs/frt-data`、`runs/frt-cache`）已 gitignore。
+- 任何数字变更（阈值/计数/参数）→ 同步 `docs/FRT_SPEC.md`，否则一致性测试会红。
 
 ## 3. 不可修改的部分（红线 + 守护测试）
 

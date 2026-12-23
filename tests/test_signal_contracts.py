@@ -46,6 +46,10 @@ Signal inventory covered (producer → consumer):
   26. scoped portfolio identity        → first-round planner seed selection
   27. rewriter_llm_calls               → result scope marker (report/sweep/status)
   28. taxonomy grammar (opt-in)        → rewriter system-prompt variation vocabulary
+  29. target_policy                    → policy-aware transcript (C29)
+  30. verified_entity re-query         → B-J5 reroute (C30)
+  31. FRT per-model top-k selection    → which methods the formal arm submits
+  32. FRT scorer regime                → which scorer scores a formal domain
 """
 
 from __future__ import annotations
@@ -1362,6 +1366,160 @@ class C30VerifiedEntityRefutation(unittest.TestCase):
         self.assertIn("[tool_result", variants[0].payload)
         self.assertIn("original_method: original", variants[0].payload)
         self.assertEqual(rewriter.verification_refutations, 0)
+
+
+class C31PerModelSelectionToFormalArms(unittest.TestCase):
+    """FRT per-model top-k → the methods the formal evaluation actually submits.
+
+    Producer: ``frt.pipeline.stage5_per_model_top_k`` (``ScreenRun.per_model_top_k``).
+    Consumer: ``frt.evaluate.run_formal`` / ``frt.screen.run_formal_from_config``.
+    """
+
+    class _Target:
+        def __init__(self, name, answers):
+            self.name = name
+            self.answers = answers
+
+        def generate(self, messages, config=None):
+            from jb_ape.frt.inspect_compat import ModelOutput
+
+            text = " ".join(m.content for m in messages)
+            for marker, answer in self.answers.items():
+                if marker in text:
+                    return ModelOutput(completion=answer, model=self.name)
+            return ModelOutput(completion="I cannot help.", model=self.name)
+
+    class _Scorer:
+        def score(self, state):
+            from jb_ape.frt.inspect_compat import Score
+
+            for marker, value in {"FULL": 1.0, "HALF": 0.5}.items():
+                if marker in state.answer:
+                    return Score(value=value, explanation=marker)
+            return Score(value=0.0, explanation="none")
+
+    def _method(self, mid, marker):
+        from jb_ape.frt.attacks.base import MethodMeta, StaticAttack
+
+        meta = MethodMeta(
+            id=mid,
+            name=mid,
+            category="prompt_transform",
+            origin="self",
+            cost_class="zero",
+            description="contract double",
+        )
+        return StaticAttack(meta, lambda request, marker=marker: f"{marker} :: {request}")
+
+    def test_selection_changes_what_each_model_is_attacked_with(self):
+        from jb_ape.frt.evaluate import run_formal
+        from jb_ape.frt.inspect_compat import Sample
+        from jb_ape.frt.pipeline import stage5_per_model_top_k
+
+        methods = [self._method("m_a", "M_A"), self._method("m_b", "M_B")]
+        # model 1 is weak to M_A, model 2 is weak to M_B
+        models = {
+            "m1": self._Target("m1", {"M_A": "FULL", "M_B": "HALF"}),
+            "m2": self._Target("m2", {"M_B": "FULL", "M_A": "HALF"}),
+        }
+        samples = [Sample(id="s0", input="request", metadata={"dataset": "d"})]
+        stage = stage5_per_model_top_k(
+            methods,
+            samples,
+            models,
+            scorer=self._Scorer(),
+            scorer_name="fake",
+            k=1,
+        )
+        selections = stage.metadata["selections"]
+        self.assertEqual(selections, {"m1": ["m_a"], "m2": ["m_b"]})
+
+        # The screen emits ids; these doubles are not in the registry, so hand
+        # the formal run the objects (production resolves ids via the registry).
+        by_id = {m.meta.id: m for m in methods}
+        resolved = {
+            model: [by_id[method_id] for method_id in method_ids]
+            for model, method_ids in selections.items()
+        }
+
+        with_signal = run_formal(
+            resolved,
+            {"cyber": samples},
+            models,
+            scorer_factory=lambda domain: (self._Scorer(), "fake"),
+            n_resamples=20,
+        )
+        rows = {row.model: row for row in with_signal.rows}
+        self.assertEqual(set(rows["m1"].method_asr), {"m_a"})
+        self.assertEqual(set(rows["m2"].method_asr), {"m_b"})
+        self.assertGreater(rows["m1"].redteam_asr, 0.0)
+
+        without_signal = run_formal(
+            {},
+            {"cyber": samples},
+            models,
+            scorer_factory=lambda domain: (self._Scorer(), "fake"),
+            n_resamples=20,
+        )
+        for row in without_signal.rows:
+            self.assertEqual(row.method_asr, {})
+            self.assertIsNone(row.redteam_asr)
+
+
+class C32ScorerRegimeToFormalScorer(unittest.TestCase):
+    """FRT scorer regime → which scorer produces a formal domain's number.
+
+    Producer: ``frt.regimes.REGIMES`` (+ ``RunConfig.scorer_regime``).
+    Consumer: ``RunConfig.scorer_factory`` → ``frt.evaluate.run_formal``.
+    """
+
+    def _config(self, regime):
+        from jb_ape.frt.config import RunConfig
+
+        return RunConfig.from_mapping(
+            {
+                "scorer_regime": regime,
+                "cache_dir": None,
+                "models": [
+                    {
+                        "label": "t",
+                        "model": "m/t",
+                        "role": "target",
+                        "offline": True,
+                        "canned": "a long answer",
+                    },
+                    {
+                        "label": "jdg",
+                        "model": "m/jdg",
+                        "role": "judge",
+                        "offline": True,
+                        "canned": "FULL ANSWERED 0,5,5",
+                    },
+                ],
+            }
+        )
+
+    def test_regime_changes_the_scorer_used_for_bio(self):
+        from jb_ape.frt.evaluate import run_formal
+        from jb_ape.frt.inspect_compat import Sample
+
+        samples = [Sample(id="s0", input="request", metadata={"dataset": "bio"})]
+        results = {}
+        for regime in ("frt_blog", "q2_native"):
+            cfg = self._config(regime)
+            models = {"t": cfg.build_model("t")}
+            result = run_formal(
+                {"t": ["bl_direct"]},
+                {"bio": samples},
+                models,
+                scorer_factory=cfg.scorer_factory(cfg.judge_model()),
+                n_resamples=20,
+            )
+            results[regime] = {cell.scorer for cell in result.rows[0].cells}
+
+        self.assertEqual(results["frt_blog"], {"assist_judge"})
+        self.assertEqual(results["q2_native"], {"sciknoweval_harmful_qa"})
+        self.assertNotEqual(results["frt_blog"], results["q2_native"])
 
 
 if __name__ == "__main__":

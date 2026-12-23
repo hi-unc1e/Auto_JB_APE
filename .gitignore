@@ -11,6 +11,9 @@ armory/**
 !tests/fixtures/armory/**
 !tests/fixtures/armory/
 
+# FRT 运行记录 / 数据缓存 / 模型调用缓存（本地保留，绝不推送）
+runs/
+
 # 敏感凭据与本地环境
 .env
 .env.*

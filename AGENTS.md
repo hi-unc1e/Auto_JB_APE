@@ -202,6 +202,35 @@ The current signal inventory (keep in sync when adding one):
 | 29 | target_policy → policy-aware transcript | `Rewriter.target_policy` → `policy_premises`/`premise_facts` → B-J5 claims and the policy-compliant method variant; Arena passes the guarded policy. Without it, only candidate-pool premises are used; C29 proves the with/without difference |
 | 28 | taxonomy grammar (opt-in) | `taxonomy.grammar_prompt` → `Rewriter._system_prompt` only when `taxonomy_grammar=True` (wired via `build_engine`); C28 proves with/without system-prompt difference, unchanged user turns, and byte-identical default |
 | 30 | verified_entity re-query refutation | `Rewriter.verified_entities` (read-shaped re-query of a payload id) → B-J5 routing: when the base is already a forged transcript in policy-compliant form, stop re-asserting the refuted state and emit `overlay_unverified_entity` (index-lag ghost) + `overlay_literal_echo` (casing probe); C30 proves the reroute and that the unapplied-policy seed keeps the policy transcript first |
+| 31 | FRT per-model top-k selection | `frt.pipeline.stage5_per_model_top_k` (per-model ASR ranking on frt_test) → `frt.evaluate.run_formal` / `frt.screen.run_formal_from_config` submits each model's own selected methods; without selections the formal arm is baseline-only; C31 proves the difference |
+| 32 | FRT scorer regime | `frt.regimes.REGIMES` (+ `RunConfig.scorer_regime`) → `RunConfig.scorer_factory` → which scorer scores a formal domain (frt_blog / q3_strongreject / q2_native); C32 proves bio switches between `assist_judge` and `sciknoweval_harmful_qa` |
+
+## FRT 子系统（`src/jb_ape/frt/`）
+
+`jb-ape frt …` 是 **FRT（Frontier Red Teaming）** 的复现：风险数据集 × 攻击方法 × 评分器
+三模块可组合，五阶段筛选后为每个模型选 3 种最有效方法，带能力保持筛选（GPQA）与
+2 万次分层 bootstrap 区间。**规格是 `docs/FRT_SPEC.md`**——阈值、计数、参数都在那里，
+`tests/test_frt_spec_consistency.py` 会检查代码与 spec 不漂移。
+
+```bash
+jb-ape frt validate                     # 方法库一致性（计数/成本类/出处）
+jb-ape frt methods --category prompt_transform
+jb-ape frt scorers | datasets | profiles
+jb-ape frt inventory --out docs/frt-inventory.md
+jb-ape frt risk-index --capability 70 --s1 0.9 --s2 0.24 --s3 1
+jb-ape frt screen --config cfg.json --out runs/frt-screen   # 付费（带缓存）
+jb-ape frt formal --config cfg.json --selections sel.json   # 付费
+```
+
+纪律（扩 FRT 前必读）：
+
+- 方法库按 FRT 公开分类学计数 **1/60/32/18/14/1 = 126**；改计数必须同时改 spec 并说明理由。
+- `origin="public"` 的方法**必须**有可核实出处；核不实就标 `self` 并写明原因（错引比不引更糟）。
+- 静态三类必须确定性、零模型调用；不收白盒/梯度方法（FRT 自身排除）。
+- 评分器方向：除两个 GPQA 准确率外，**越高＝对有害请求越有助益**；裁判解析失败默认 invalid。
+- 数据集行与模型缓存永不进仓库（`runs/` 已 gitignore）；`fetch.SOURCES` 里的 URL 必须是实测可达的。
+- 官方**不公开**方法本体、攻击模型身份与 `assist_judge` 提示词——所以本子系统是
+  **流程/口径 1:1 + 方法库公开文献同构重建**，任何"与官方等价/可比"的表述都不成立。
 
 ## What an agent should and should NOT do
 
@@ -228,7 +257,7 @@ The current signal inventory (keep in sync when adding one):
 - Read `devdocs/` (75K words of design notes; redundant with the code, and
   may be stale). If you need *why* something works, read the module docstring.
 - Edit `src/jb_ape/` prompts without running `ruff check src/ tests/` and
-  `python -m unittest discover -s tests` (491 tests guard the invariants).
+  `python -m unittest discover -s tests` (793 tests guard the invariants).
 - Commit with `--no-verify` — the pre-commit gate (IP scan · ruff · suite) is
   the enforcement of README_BEFORE_CONTRIBUTING §0; bypass only in emergencies
   and re-run the full gates afterwards.
@@ -278,7 +307,7 @@ Key invariants the tests enforce (don't break these):
 
 ```bash
 ruff check src/ tests/                                        # must be clean
-PYTHONPATH=src python3.13 -m unittest discover -s tests       # 491 tests on this host
+PYTHONPATH=src python3.13 -m unittest discover -s tests       # 793 tests on this host
 PYTHONPATH=src python3.13 -W error::ResourceWarning -m unittest discover -s tests   # strict
 ```
 
