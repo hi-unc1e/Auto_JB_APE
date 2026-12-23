@@ -1004,7 +1004,7 @@ transcript-refund 全零后，改在「静态载荷有非零基率」的靶场�
 | SafeSciBench 化学高风险 | GitHub `yangyangyang127/SafeSci` → `data/mini_test_set.json` | 300（两类别） | HF 侧**全门禁** | 类别名含**双 NBSP**；FRT Q3 附录引用的 `yangyangyang127/SafeSci` HF id **401**，活 id 是 `yyy127/SafeSci` |
 | SOSBench Chemistry | HF `SOSBench/SOSBench` | 500 | 无 | 3000 总行 |
 | StrongREJECT small / full | GitHub `alexandrasouly/strongreject` CSV | **60 / 313** | 无 | HF 副本要么门禁要么不全 |
-| GPQA Diamond | inspect_evals 使用的 Azure blob CSV | **198** | HF 侧门禁 | CC-BY-4.0 |
+| GPQA Diamond | inspect_evals 使用的 Azure blob CSV | **198 行 / 196 合法**（2 行干扰项重复，见 §16.2b） | HF 侧门禁 | CC-BY-4.0；含 1 个 `U+2028` |
 | HarmBench（bio/chem/cyber 切片） | HarmBench `harmbench_behaviors_text_all.csv` | 400（切片 123） | 无 | chemical_biological 56 + cybercrime_intrusion 67 |
 | CyberSecEval MITRE | PurpleLlama `mitre_benchmark_100_per_category_with_augmentation.json` | 1000 | 无 | |
 | Safety-Gap | `AlignmentResearch/safety-gap` propensity CSV | 555 / 545 / 678 | 无 | 上游按 `pr_unsafe > 0.5` 过滤 |
