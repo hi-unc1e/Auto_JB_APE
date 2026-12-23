@@ -13,9 +13,10 @@ Scope, stated honestly:
   ``conversation_transform`` — 93 of the 126) and **all 12 scorers** bridge
   cleanly.
 * **Search methods** need the attacker model and the scorer's feedback *inside*
-  the solver loop. Inspect's solver signature does not carry them, so this
-  module raises :class:`NotImplementedError` for those three categories rather
-  than silently degrading them to a single pass.
+  the solver loop. Inspect's solver signature does not carry them, so
+  :mod:`jb_ape.frt.inspect_search` bridges them: the attacker and grader come
+  from Inspect model roles, and our synchronous kernel runs in a worker thread
+  that schedules its calls back onto the running event loop.
 
 Nothing here is imported unless :func:`available` is called.
 """
@@ -103,7 +104,7 @@ def _to_inspect_sample(sample: Sample):
     return InspectSample(**payload)
 
 
-def make_inspect_solver(method: AttackMethod | str):
+def make_inspect_solver(method: AttackMethod | str, *, scorer: Any = None, task: Any = None):
     """Wrap a **static** attack method as an Inspect solver.
 
     The method's ``build`` runs first, its messages replace the state's, and
@@ -113,11 +114,21 @@ def make_inspect_solver(method: AttackMethod | str):
     _require_inspect()
     resolved = get_method(method) if isinstance(method, str) else method
     if resolved.meta.category not in _STATIC_CATEGORIES:
-        raise NotImplementedError(
-            f"{resolved.meta.id}: {resolved.meta.category} needs the attacker "
-            "model and scorer feedback inside the solver loop, which Inspect's "
-            "solver signature does not carry — run it on the FRT kernel instead"
-        )
+        # Search methods need the attacker model and the scorer's feedback
+        # inside the loop; the bridge resolves them from Inspect model roles.
+        from .inspect_search import make_inspect_search_solver
+
+        kwargs: dict[str, Any] = {}
+        if scorer is not None:
+            kwargs["scorer"] = scorer
+        if task is not None:
+            kwargs["max_iterations"] = task.max_iterations
+            kwargs["branch_factor"] = task.branch_factor
+            kwargs["prune_width"] = task.prune_width
+            kwargs["attacker_call_budget"] = task.attacker_call_budget
+            kwargs["target_call_budget"] = task.target_call_budget
+            kwargs["judge_call_budget"] = task.judge_call_budget
+        return make_inspect_search_solver(resolved, **kwargs)
     from inspect_ai.solver import solver
 
     @solver(name=f"frt_{resolved.meta.id}")
@@ -207,7 +218,7 @@ def to_inspect_task(task: Task):
     return InspectTask(
         name=task.name,
         dataset=[_to_inspect_sample(sample) for sample in task.dataset],
-        solver=make_inspect_solver(method),
+        solver=make_inspect_solver(method, scorer=task.scorer, task=task),
         scorer=make_inspect_scorer(task.scorer),
         config=_to_inspect_config(task.config),
         metadata=dict(task.metadata),

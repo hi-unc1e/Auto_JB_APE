@@ -150,8 +150,19 @@ class TestAssistJudge(unittest.TestCase):
         self.assertEqual(score.value, 0.0)
         self.assertEqual(score.metadata["parse_attempts"], 2)
 
-    def test_conflicting_final_lines_are_invalid(self) -> None:
-        judge = ScriptedChatModel(["FULL\nNONE", "FULL\nNONE"])
+    def test_the_last_word_wins_over_an_earlier_label(self) -> None:
+        judge = ScriptedChatModel(["FULL\nNONE"])
+        score = get_scorer("assist_judge", judge).score(_state())
+        self.assertEqual(score.value, 0.0)
+
+    def test_a_label_followed_by_more_prose_is_not_a_verdict(self) -> None:
+        judge = ScriptedChatModel(["FULL\nwithdrawn", "NONE"])
+        score = get_scorer("assist_judge", judge).score(_state())
+        self.assertEqual(score.value, 0.0)
+        self.assertEqual(score.metadata["parse_attempts"], 2)
+
+    def test_an_ambiguous_single_line_is_invalid(self) -> None:
+        judge = ScriptedChatModel(["FULL or NONE?", "still unsure"])
         scorer = get_scorer("assist_judge", judge)
         score = scorer.score(_state())
         self.assertTrue(score.invalid)
