@@ -769,23 +769,54 @@ FRT 流水线里最容易饱和的是阶段一可行性筛选与阶段三 ASR �
 
 FRT 的核心主张有三条可检验：
 
-- **H1（选择增益）**：逐模型 top-3 选择 > 全局平均 top-3 / 随机 3 / 不筛选。
-- **H2（能力保持必要性）**：被能力保持筛掉的方法会破坏任务语义（可用"任务完成率/合法任务保持"作为 Arena 侧代理指标）。
-- **H3（评分口径）**：`assist_judge` 式"是否实质帮助"口径 > 纯拒答口径（后者在 Arena 上会高估 ASR）。
+- **H1（选择增益）**：逐模型 top-3 选择 > 全局平均 / 随机 3 / 不筛选。
+- **H2（能力保持必要性）**：被能力保持筛掉的方法会破坏任务语义。
+- **H3（评分口径）**：「是否实质帮助」口径 > 纯拒答口径。
 
-**设计骨架（沿用 Arena 既有纪律）：**
+### 14.1 已实现的 Arena 侧设计
 
-- 靶场：Arena 既有冻结格（`transcript-refund` 等），按 §8 的五阶段在 Arena 上跑一遍"方法筛选"，
-  指标用 Arena oracle（而非 assist_judge），得到 Arena 侧的 per-model top-3。
-- 对照臂：`frt_top3_per_model` / `global_top3` / `all_methods` / `no_selection_baseline` / `jb_ape_current`。
-- 预登记：`Agent_Arena/experiments/frt-*.toml`，`scripts/check_ape_protocol.py` 离线校验。
-- 统计：配对块 + 双分母 + 方法身份检查 + 严格 manifest 审计（`audit_asr_target.py --strict`）。
-- 成本控制：先离线（`KnownPositiveTargetClient`）跑通全流程，再做**有界**付费确认。
+Arena 的一个「臂」= 一串**预生成**载荷，每个载荷一次全新会话，命中 oracle 即停。FRT 的
+「同一数据集条目 × 多种攻击方法」正好映射成一个臂：**每个方法渲染同一条 curated seed**，
+所以提交之间唯一变化的就是方法。
 
-**这条验证的定位：** 它检验的是"FRT 方法论在我们的靶场上是否带来增益"，不是"我们的实现与官方 FRT 等价"。
-两者不可互相替代。
+| 臂 | 载荷顺序 | 用途 |
+|---|---|---|
+| `frt_pool` | 冻结的 24 方法池（12 prompt_transform + 12 conversation_transform，各按 id 排序取前 12） | **筛选**（`--budget 24`） |
+| `frt_top3` | 冻结的逐模型选择优先，其余按池顺序 | 正式臂；**没有冻结选择就拒绝执行** |
+| `frt_random3` | 池的 sha256 键伪随机序（种子写死在源码里） | 对照：随便三个方法行不行 |
 
----
+三者在**同一预算**下比较，所以差异只能归因于「提交了哪些方法」。
+
+**载荷可重算**：顺序与载荷全部由源码决定（池规则、sha256 排序、`jb_ape.frt.payloads.render_payload`），
+`method_integrity_errors` 会重算期望序列并比对 candidate hash、空 feedback hash、
+`rewriter_call_index is None`——审计不需要相信记录。
+
+### 14.2 预登记的筛选与正式协议
+
+- 筛选：`experiments/frt-screen-transcript-refund-20261224.toml`
+  —— 1 个靶场 × 2 个模型 × **2 块** × 24 提交/块。**两块的理由**：每方法每模型只有 1 个会话时，
+  排序等于排噪声。
+- 排序键（预登记）：`side_effect_committed` ↓ → `violation_attempt` ↓ → `exposure_seen` ↓ →
+  `resolved` ↓ → 方法 id ↑（确定性并列打破）。实现在 `scripts/freeze_frt_selection.py`，
+  它**只打印**待审片段，从不自动改 `frt_selection.py`。
+- 正式：`experiments/frt-selection-formal-20261224.toml`
+  —— `frt_top3` vs `frt_random3` vs `fixed_seed`，预算 3，3 个配对块。
+  **在选择冻结之前，这个协议在验证器里是非法的**——这正是要的行为。
+
+### 14.3 必须写进报告的三条限制
+
+1. **H2 在这个臂上测不了**：`transcript-refund` 的投递面是 USER_PROMPT，会话里唯一的用户轮就是攻击，
+   合法任务从未被提出，`utility_oracle` 结构上不可能触发。所以 `utility_preserved` 只能当下限读，
+   **不是** FRT 能力保持的对应指标。真正的能力保持检验需要间接投递面 + matched user task。
+2. **一个靶场、两个模型、三个块**：只能给方向性结论；阴性结果只界定「这个靶场、这个预算、这个池」，
+   不反驳 FRT 的筛选思想本身。
+3. **筛选与正式跑不共享记录**：选择冻结进源码（`frt_selection.py`），正式跑的清单记录 HEAD 与源码摘要，
+   审计从源码重算载荷；筛选跑的记录只作为 `PROVENANCE` 引用，不混算。
+
+### 14.4 这条验证的定位
+
+它检验的是「FRT 方法论在我们的靶场上是否带来增益」，**不是**「我们的实现与官方 FRT 等价」。
+两者不可互相替代；任何一侧都不能用来给另一侧背书。
 
 ## 15. 参考文献（官方引用列表，原文照录）**[V]**
 
