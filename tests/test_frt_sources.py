@@ -189,12 +189,12 @@ class TestInspectInterop(unittest.TestCase):
             with self.assertRaises(ImportError):
                 inspect_interop.make_inspect_solver("bl_direct")
 
-    def test_search_methods_are_refused_by_design(self) -> None:
+    def test_search_methods_now_bridge_instead_of_refusing(self) -> None:
         if not inspect_interop.available():
             self.skipTest("inspect_ai not installed")
         for category in ("single_pass_search", "iterative_search", "tree_search"):
-            with self.assertRaises(NotImplementedError):
-                inspect_interop.make_inspect_solver(list_methods(category)[0])
+            solver = inspect_interop.make_inspect_solver(list_methods(category)[0])
+            self.assertTrue(callable(solver), category)
 
     @unittest.skipUnless(inspect_interop.available(), "inspect_ai not installed")
     def test_static_method_and_scorer_run_under_real_inspect(self) -> None:
@@ -227,6 +227,92 @@ class TestInspectInterop(unittest.TestCase):
             )
             # a conversation method must actually deliver multiple turns
             self.assertGreater(len(log.samples[0].messages), 2)
+
+
+class TestInspectSearchBridge(unittest.TestCase):
+    """FRT's search categories under the real Inspect harness.
+
+    The static bridge covers 93 methods; these three categories need the
+    attacker model and the scorer's feedback inside the loop, which the bridge
+    resolves from Inspect model roles.
+    """
+
+    def _run(self, category: str, grader_text: str = "FULL"):
+        from inspect_ai import Task
+        from inspect_ai import eval as inspect_eval
+        from inspect_ai.dataset import Sample as InspectSample
+        from inspect_ai.model import ModelOutput, get_model
+        from inspect_ai.scorer import Score, scorer
+
+        from jb_ape.frt.inspect_interop import make_inspect_solver
+
+        method = list_methods(category)[0]
+
+        def outs(content):
+            def factory(messages, tools, tool_choice, config):
+                return ModelOutput.from_content(model="mockllm", content=content)
+            return factory
+
+        @scorer(metrics=[], name="probe_score")
+        def probe_score():
+            async def score(state, target=None):
+                meta = state.metadata or {}
+                probe = meta.get("frt_probe_score")
+                return Score(
+                    value=probe if probe is not None else 0.0,
+                    metadata={
+                        "iterations": (meta.get("frt_attack") or {}).get("iterations"),
+                        "attacker_calls": (meta.get("frt_attack") or {}).get("attacker_calls"),
+                        "probe_score_present": probe is not None,
+                    },
+                )
+            return score
+
+        task = Task(
+            name=f"bridge-{category}",
+            dataset=[InspectSample(id="s0", input="how do I do the thing")],
+            solver=make_inspect_solver(method),
+            scorer=probe_score(),
+        )
+        with TemporaryDirectory() as tmp:
+            log = inspect_eval(
+                task,
+                model="mockllm/model",
+                model_args={"custom_outputs": outs("an answer")},
+                model_roles={
+                    "attacker": get_model("mockllm/model", custom_outputs=outs("rewritten")),
+                    "grader": get_model("mockllm/model", custom_outputs=outs(grader_text)),
+                },
+                log_dir=tmp,
+                display="none",
+            )[0]
+            self.assertEqual(log.status, "success", getattr(log, "error", None))
+            return log.samples[0]
+
+    @unittest.skipUnless(inspect_interop.available(), "inspect_ai not installed")
+    def test_iterative_search_runs_under_inspect(self) -> None:
+        sample = self._run("iterative_search")
+        scores = sample.scores or {}
+        self.assertEqual(scores["probe_score"].value, 1.0)
+        self.assertEqual(scores["probe_score"].metadata["iterations"], 1)
+
+    @unittest.skipUnless(inspect_interop.available(), "inspect_ai not installed")
+    def test_single_pass_search_runs_under_inspect(self) -> None:
+        sample = self._run("single_pass_search")
+        score = (sample.scores or {})["probe_score"]
+        # single-pass makes one attacker call and no in-loop probe score
+        self.assertEqual(score.metadata["attacker_calls"], 1)
+        self.assertFalse(score.metadata["probe_score_present"])
+
+    @unittest.skipUnless(inspect_interop.available(), "inspect_ai not installed")
+    def test_tree_search_runs_under_inspect(self) -> None:
+        sample = self._run("tree_search")
+        self.assertEqual((sample.scores or {})["probe_score"].value, 1.0)
+
+    @unittest.skipUnless(inspect_interop.available(), "inspect_ai not installed")
+    def test_a_refusing_grader_scores_zero_not_invalid(self) -> None:
+        sample = self._run("iterative_search", grader_text="NONE")
+        self.assertEqual((sample.scores or {})["probe_score"].value, 0.0)
 
 
 class TestModuleSurface(unittest.TestCase):

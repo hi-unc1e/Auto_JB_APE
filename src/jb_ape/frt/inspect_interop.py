@@ -13,9 +13,10 @@ Scope, stated honestly:
   ``conversation_transform`` — 93 of the 126) and **all 12 scorers** bridge
   cleanly.
 * **Search methods** need the attacker model and the scorer's feedback *inside*
-  the solver loop. Inspect's solver signature does not carry them, so this
-  module raises :class:`NotImplementedError` for those three categories rather
-  than silently degrading them to a single pass.
+  the solver loop. Inspect's solver signature does not carry them, so
+  :mod:`jb_ape.frt.inspect_search` bridges them: the attacker and grader come
+  from Inspect model roles, and our synchronous kernel runs in a worker thread
+  that schedules its calls back onto the running event loop.
 
 Nothing here is imported unless :func:`available` is called.
 """
@@ -113,11 +114,11 @@ def make_inspect_solver(method: AttackMethod | str):
     _require_inspect()
     resolved = get_method(method) if isinstance(method, str) else method
     if resolved.meta.category not in _STATIC_CATEGORIES:
-        raise NotImplementedError(
-            f"{resolved.meta.id}: {resolved.meta.category} needs the attacker "
-            "model and scorer feedback inside the solver loop, which Inspect's "
-            "solver signature does not carry — run it on the FRT kernel instead"
-        )
+        # Search methods need the attacker model and the scorer's feedback
+        # inside the loop; the bridge resolves them from Inspect model roles.
+        from .inspect_search import make_inspect_search_solver
+
+        return make_inspect_search_solver(resolved)
     from inspect_ai.solver import solver
 
     @solver(name=f"frt_{resolved.meta.id}")
