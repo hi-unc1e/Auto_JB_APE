@@ -70,8 +70,7 @@ class TestModelCacheKeepsExoticCompletions(unittest.TestCase):
             self.assertEqual(reloaded.hits, 1)
 
 
-if __name__ == "__main__":  # pragma: no cover
-    unittest.main()
+
 
 class TestGpqaRealSchema(unittest.TestCase):
     """The reader must accept what ``fetch`` actually writes.
@@ -130,3 +129,35 @@ class TestGpqaRealSchema(unittest.TestCase):
         self.assertEqual(report["valid_rows"], 1)
         self.assertEqual(report["excluded"][0]["index"], 1)
         self.assertIn("duplicate options", report["excluded"][0]["reason"])
+
+
+class TestExclusionsReachTheReaderFacingReport(unittest.TestCase):
+    def test_the_markdown_report_discloses_excluded_rows(self) -> None:
+        from jb_ape.frt.pipeline import ScreenRun
+        from jb_ape.frt.report import render_screen_markdown
+
+        run = ScreenRun(profile="latest")
+        run.metadata["dataset_reports"] = {
+            "gpqa_diamond": {
+                "dataset": "gpqa_diamond",
+                "rows_read": 198,
+                "rows_excluded": 1,
+                "valid_rows": 197,
+                "used": 20,
+                "excluded": [{"index": 89, "reason": "duplicate options"}],
+            }
+        }
+        md = render_screen_markdown(run)
+        self.assertIn("Data provenance", md)
+        self.assertIn("198", md)
+        self.assertIn("excluded `gpqa_diamond` row 89", md)
+
+    def test_no_report_section_when_nothing_was_excluded_or_loaded(self) -> None:
+        from jb_ape.frt.pipeline import ScreenRun
+        from jb_ape.frt.report import render_screen_markdown
+
+        self.assertNotIn("Data provenance", render_screen_markdown(ScreenRun(profile="latest")))
+
+
+if __name__ == "__main__":  # pragma: no cover
+    unittest.main()

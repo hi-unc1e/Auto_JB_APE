@@ -205,6 +205,30 @@ def render_screen_markdown(run: ScreenRun, context: ReportContext | None = None)
     lines = ["# FRT screening run", ""]
     lines += ctx.header_lines()
     lines.append("")
+    # Row exclusions must be visible where a reader actually looks. Real sources
+    # contain structurally invalid rows (GPQA Diamond has two with repeated
+    # distractors); a count published without its exclusions is misleading.
+    reports = (run.metadata or {}).get("dataset_reports") or {}
+    if reports:
+        lines += ["## Data provenance — rows read / excluded / used", ""]
+        lines += _table(
+            ["dataset", "rows read", "excluded", "valid", "used"],
+            [
+                [
+                    key,
+                    rep.get("rows_read"),
+                    rep.get("rows_excluded"),
+                    rep.get("valid_rows"),
+                    rep.get("used"),
+                ]
+                for key, rep in sorted(reports.items())
+            ],
+        )
+        lines.append("")
+        for key, rep in sorted(reports.items()):
+            for row in rep.get("excluded") or []:
+                lines.append(f"- excluded `{key}` row {row.get('index')}: {row.get('reason')}")
+        lines.append("")
     if run.attacker is not None:
         lines += ["## Stage 2 — attacker model selection", ""]
         lines += _table(
