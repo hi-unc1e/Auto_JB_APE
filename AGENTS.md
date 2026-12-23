@@ -232,8 +232,9 @@ jb-ape frt formal --config cfg.json --selections sel.json   # 付费
 - 官方**不公开**方法本体、攻击模型身份与 `assist_judge` 提示词——所以本子系统是
   **公开结构复现 + 方法库公开文献同构重建**，任何"与官方等价/可比"的表述都不成立。
 - 三方对抗评审（pi/codex/grok，2026-12-24）判定「流程/统计口径 1:1」**不成立**；已修复的
-  统计与有效性缺陷见 spec §18，仍未达成的三项（真 Inspect 只覆盖静态方法、AIR-Bench 逐字是
-  条件性的、Arena v2 设计未执行）必须随任何结果一起声明。
+  统计与有效性缺陷见 spec §18，真 Inspect 互操作现已覆盖**全部 126 方法**（search 类经
+  `frt/inspect_search.py` 桥接）；仍未达成的两项（AIR-Bench 逐字是条件性的、Arena v2 未执行）
+  必须随任何结果一起声明。
 
 ## What an agent should and should NOT do
 

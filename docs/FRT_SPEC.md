@@ -57,8 +57,9 @@
 
 **2026-12-24 修订（三方对抗评审后）**：三方独立评审（pi / codex / grok）一致判定
 「结构复现通过、流程与统计口径 1:1 不通过」。已修复的统计与有效性缺陷见 §18；
-**仍未达成**的是：真 Inspect 上跑不了 FRT 最强的 search 类方法；AIR-Bench 逐字模板
-只有在显式加载模板文件时才生效（默认走重建 rubric，且每个分数会记录 provenance）。
+**仍未达成**的是：AIR-Bench 逐字模板只有在显式加载模板文件时才生效（默认走重建 rubric，
+且每个分数会记录 provenance）；Arena v2 正式对照未执行。真 Inspect 互操作现已覆盖全部 126 方法
+（search 类经 `frt/inspect_search.py` 桥接，2026-12-24）。
 所以本文件不再声称「流程口径 1:1」，只声称**公开结构复现 + 逐项验证层级**（§13）。
 
 ---
@@ -768,7 +769,7 @@ FRT 流水线里最容易饱和的是阶段一可行性筛选与阶段三 ASR �
 | 风险指数 v2（公开参数） | `frt/risk_index.py` | ✅ |
 | 报告（CAN_SAY / CANNOT_SAY / 口径声明） | `frt/report.py` | ✅ |
 | CLI | `frt/cli.py`（`jb-ape frt …`） | ✅ |
-| 真 Inspect 互操作 | `frt/inspect_interop.py` | ⚠️ **部分**：93 个静态方法 + 12 评分器已在 inspect_ai 0.3.298 下跑通；33 个 search 类（FRT 报告中最有效的一类）按设计拒绝，真 Inspect 上跑不了 |
+| 真 Inspect 互操作 | `frt/inspect_interop.py` + `frt/inspect_search.py` | ✅ **全部 126 方法 + 12 评分器**已在 inspect_ai 0.3.298 下跑通：静态方法直接桥接；search 类由 `inspect_search` 从 Inspect model roles 取攻击模型/裁判，同步内核在工作线程里把调用调度回事件循环。剩余差异：Inspect 的任务评分器仍会对最终状态再评一次（探针分数复用只在 FRT 内核内生效） |
 | Agent Arena 独立验证 | `Agent_Arena` 分支 `frt-validation` | ⏳ 进行中 |
 
 ## 14. 验证计划（Agent Arena）
@@ -958,7 +959,7 @@ Arena 的一个「臂」= 一串**预生成**载荷，每个载荷一次全新�
 
 ### 17.4 Inspect 互操作（实测）
 
-在 `inspect_ai 0.3.298` 下跑通：静态方法（93 个）作为 Inspect solver、12 个评分器作为 Inspect scorer；
+在 `inspect_ai 0.3.298` 下跑通：**全部 126 方法**与 12 个评分器。静态方法（93 个）直接作为 Inspect solver；
 conversation 类方法确实投递多轮消息；`assist_judge` 三档数值正确回传。
 search 类（33 个）需要"攻击模型 + 评分器反馈"在 solver 循环内，Inspect 的 solver 签名不承载，
 因此**明确拒绝**（`NotImplementedError`）而不是静默降级成单轮。
@@ -998,7 +999,7 @@ pi / codex / grok 三个独立评审各自对照公开原文与实现给出缺�
 
 ### 18.3 仍未达成（明确声明，不许含糊）
 
-1. **真 Inspect 只覆盖静态方法**：FRT 报告中最有效的 `iterative_search` 类在真 Inspect 上跑不了。
+1. ~~真 Inspect 只覆盖静态方法~~ **已解决（2026-12-24）**：`frt/inspect_search.py` 让 33 个 search 类也在真 Inspect 下运行（攻击模型/裁判来自 model roles，同步内核在工作线程里调度回事件循环）。剩余差异：Inspect 的任务评分器会对最终状态再评一次，探针分数复用只在 FRT 内核内生效。
 2. **AIR-Bench 逐字是条件性的**：不加载模板文件就是重建 rubric；报告必须显示 fallback 数量。
 3. **Arena 的 v2 设计未执行**：中性基请求、全局选择对照、饱和门、功效声明都已写成预登记
    （`experiments/frt-selection-v2-design-20261224.toml`），但没有跑。
