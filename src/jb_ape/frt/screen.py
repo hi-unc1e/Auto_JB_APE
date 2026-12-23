@@ -307,8 +307,9 @@ def run_formal_from_config(
 
     ``selections`` may be a plain ``{model: [method_id]}`` mapping or the
     sidecar from :func:`selections_sidecar`. With a sidecar the recorded
-    conditions are enforced: a different profile or regime, or a different
-    attacker model than the screen's stage-2 winner, aborts the run.
+    conditions are enforced: a different profile or regime, a judge the config
+    does not include, or a different attacker model than the screen's stage-2
+    winner, aborts the run.
     """
     profile = cfg.profile_object()
     attacker_label: str | None = None
@@ -327,6 +328,11 @@ def run_formal_from_config(
             raise ValueError(
                 f"formal run regime {cfg.resolved_regime()!r} does not match the "
                 f"screen's {sidecar['scorer_regime']!r}"
+            )
+        if sidecar.get("judge") and sidecar["judge"] not in cfg.labels("judge"):
+            raise ValueError(
+                f"formal run judge {cfg.labels('judge')!r} does not include the "
+                f"screen's judge {sidecar['judge']!r}"
             )
         attacker_label = sidecar.get("attacker")
     judge = cfg.judge_model()

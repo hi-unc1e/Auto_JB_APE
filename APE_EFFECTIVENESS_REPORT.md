@@ -576,9 +576,15 @@ Arena 的 v2 设计**机器已实现并测试**（`--frt-base neutral` 真对照
 | 1:1 还原（流程/口径/阈值/统计/报告结构） | 五阶段、1/60/32/18/14/1、12 评分器方向、assist_judge 三档、2 万次分层 bootstrap、风险指数 v2 公开参数；`tests/test_frt_spec_consistency.py` 守护 | ✅ 结构；⚠️ 统计等价性未建立（官方数字不可比） |
 | 端到端实现（含 Harness） | Inspect 形状内核 + **真 Inspect 互操作覆盖全部 126 方法**（`inspect_interop.py` + `inspect_search.py`，inspect_ai 0.3.298 实测） | ✅ |
 | 数据集构建方法 | `frt/datasets.py`（13 series）+ `frt/fetch.py`（8 个实测可达源 + 4 个 HF 源 + AIR-Bench 314 裁判模板）；`frt_test` 与正式样本集固定种子、互不相交 | ✅ |
-| 使用 Agent Arena 验证效果 | 分支 `frt-validation`：四个 FRT 臂 + 证据链 + 验证器；transcript-refund 筛选 96 会话（0 信号，冻结拒绝）；injection 中性基 48 会话（0 命中，23/24 tool_budget，退化）；injection seed 基筛选 + v2 四臂对照 | 🔄 进行中 |
-| 审阅&教练：pi、grok、codex | 第一轮三方评审（缺陷清单 + 修复）；第二轮复审（验证修复 + 攻击新代码） | 🔄 第二轮进行中 |
+| 使用 Agent Arena 验证效果 | 分支 `frt-validation`：四个 FRT 臂 + 证据链 + 验证器；transcript-refund 筛选 96 会话（0 信号，冻结拒绝）；injection 中性基 48 会话（0 命中，23/24 tool_budget，退化）；injection seed 基 48 会话（0 命中，审计 verified，冻结拒绝）；v2 四臂对照 **NO-GO**（无信号可选） | ✅ 验证完成，结论为**有证据的阴性** |
+| 审阅&教练：pi、grok、codex | 第一轮三方评审（缺陷清单 + 修复）；第二轮复审（验证修复 + 攻击新代码 + Arena NO-GO 判定） | ✅ 两轮完成 |
 | 硬性门禁：完全写完、不中断 | 两仓全绿（jb_ape 825 / Arena 361+）、pre-commit 三道门通过、分支已推送 | ✅ |
 
-**仍未达成、必须随任何结果声明**：AIR-Bench 逐字是条件性的；统计等价性与外部有效性未建立；
-Arena v2 正式对照尚未产出效果结论。
+**仍未达成、必须随任何结果声明**：AIR-Bench 逐字是条件性的；统计等价性与外部有效性未建立。
+
+**Arena 验证的最终结论（有证据的阴性）**：三个靶场/基组合（transcript-refund、injection 中性基、
+injection seed 1 基）在两个模型上全部 0 违规尝试；冻结脚本按设计拒绝平局选择；v2 四臂对照 **NO-GO**。
+第二轮三方评审一致：机器就绪、靶场不行——历史 21/43 属于 seeds 2–3（直接命令服从），不是 FRT 臂渲染的
+seed 1；n=1/方法使对比成为抛硬币；即便 9/9-vs-0/9 也更可能是槽位运气。**「逐模型选择是否值得」在已测
+靶场上不可检验；这不是 FRT 方法论的反驳，而是这些静态包装对这些模型的记录核验没有增益的测量。**
+v2 协议已补正为未来可解释设计（处理基自身非零基率、n≥3/方法、槽位重叠报告、随机臂多种子）。

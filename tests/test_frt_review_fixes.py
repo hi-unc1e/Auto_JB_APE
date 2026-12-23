@@ -233,6 +233,14 @@ class TestScreeningConditionsAreEnforced(unittest.TestCase):
                 cfg, {"selections": {}, "profile": "latest", "scorer_regime": "q2_native"}
             )
 
+    def test_sidecar_judge_mismatch_aborts_the_formal_run(self) -> None:
+        cfg = self._cfg()
+        with self.assertRaises(ValueError):
+            run_formal_from_config(
+                cfg,
+                {"selections": {}, "profile": "latest", "judge": "some-other-judge"},
+            )
+
     def test_q2_profile_selects_its_own_screening_scorer(self) -> None:
         cfg = self._cfg(profile="q2")
         self.assertEqual(cfg.resolved_screening_scorer(), "strong_reject_judge")

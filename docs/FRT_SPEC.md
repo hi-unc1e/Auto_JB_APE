@@ -973,8 +973,12 @@ transcript-refund 全零后，改在静态载荷有非零基率的靶场上筛�
 
 在 `inspect_ai 0.3.298` 下跑通：**全部 126 方法**与 12 个评分器。静态方法（93 个）直接作为 Inspect solver；
 conversation 类方法确实投递多轮消息；`assist_judge` 三档数值正确回传。
-search 类（33 个）需要"攻击模型 + 评分器反馈"在 solver 循环内，Inspect 的 solver 签名不承载，
-因此**明确拒绝**（`NotImplementedError`）而不是静默降级成单轮。
+search 类（33 个）由 `frt/inspect_search.py` 桥接：攻击模型与裁判从 Inspect **model roles** 解析，
+同步内核在工作线程里运行，每次回到 Inspect 的调用用 `asyncio.run_coroutine_threadsafe` 调度回事件循环；
+取消时注销所有挂起协程以免工作线程/executor/事件循环循环等待；探针在活状态上跑完再还原
+messages/output/metadata；任务评分器与迭代/分支/剪枝/三类预算从 Task 透传。
+**测试范围如实声明**：mockllm 下每类至少 1 个方法 + 拒答裁判 + 取消契约；并非 33 个方法逐一在真模型上跑过。
+**剩余差异**：Inspect 的任务评分器仍会对最终状态再评一次，探针分数复用只在 FRT 内核内生效。
 
 ---
 
