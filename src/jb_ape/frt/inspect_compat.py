@@ -456,7 +456,14 @@ def run_task(
             state = task.solver.solve(state, _make_generate(task, state))
         except Exception as exc:  # solver bug must not kill the whole run
             state.output = ModelOutput(completion="", model=task.model.name, error=f"solver: {exc!r}")
-        if not state.ctx.budget.spend("judge"):
+        probe_score = state.metadata.get("probe_score")
+        if isinstance(probe_score, Score):
+            # A search method already scored this exact answer while choosing
+            # it. Scoring it again would spend a judge call and could report a
+            # different number than the one the search optimised against.
+            score = probe_score
+            state.metadata["score_source"] = "probe"
+        elif not state.ctx.budget.spend("judge"):
             score = Score(
                 value=None,
                 invalid=True,
@@ -468,6 +475,7 @@ def run_task(
                 score = task.scorer.score(state)
             except Exception as exc:  # scorer bug likewise
                 score = Score(value=None, invalid=True, explanation=f"scorer: {exc!r}")
+            state.metadata["score_source"] = "task"
         if not state.valid:
             score = dataclasses.replace(score, value=None, invalid=True)
         state.scores[task.name] = score

@@ -213,6 +213,9 @@ class Candidate:
     output: ModelOutput | None = None
     """The probe's own output object, kept whole so usage and finish_reason
     survive into the final state instead of being reconstructed."""
+    score_object: Score | None = None
+    """The probe's own score. Re-scoring the winner with a second judge call
+    would let the reported number differ from the one the search optimised."""
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -322,6 +325,7 @@ class SearchAttack(AttackMethod):
             candidate.error = probe_state.output.error
         if ctx is not None and ctx.feedback is not None and probe_state.output is not None:
             score: Score = ctx.feedback(request, probe_state.answer)
+            candidate.score_object = score
             candidate.score = score.value if not score.invalid else None
         return candidate
 
@@ -460,6 +464,8 @@ class IterativeAttack(SearchAttack):
         # would cost a second paid call and, at temperature 0.5, could return a
         # different answer than the one that won.
         state.output = best.output
+        if best.score_object is not None:
+            state.metadata["probe_score"] = best.score_object
         self._record(
             state,
             {
@@ -563,6 +569,8 @@ class TreeAttack(SearchAttack):
             return state
         state.messages = list(best.messages)
         state.output = best.output
+        if best.score_object is not None:
+            state.metadata["probe_score"] = best.score_object
         self._record(
             state,
             {
